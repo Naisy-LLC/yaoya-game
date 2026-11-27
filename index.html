@@ -248,7 +248,7 @@
       </div>
       <div class="pixel-panel px-2.5 py-1 hidden sm:flex items-center gap-1 bg-[#E0F2FE] whitespace-nowrap shrink-0">
         <span class="text-sm">🏪</span>
-        <span id="hud-shop-rank" class="text-xs sm:text-sm font-extrabold text-[#0369A1]">Lv.1 ろてん（たな4）</span>
+        <span id="hud-shop-rank" class="text-xs sm:text-sm font-extrabold text-[#0369A1]">Lv.1 ろてん</span>
       </div>
       <div id="hud-customers-wrap" class="pixel-panel px-2.5 py-1 hidden items-center gap-1 bg-[#ECFDF5]">
         <span class="text-sm">👥</span>
@@ -410,7 +410,7 @@
 
       <div class="grid grid-cols-3 gap-1.5 bg-[#F4E4C1] px-3 pt-2 pb-1.5 border-b-4 border-[#5C3A21]">
         <button id="tab-btn-buy" onclick="switchPrepTab('buy')" class="pixel-btn tab-active bg-[#FFFDF5] py-1.5 text-xs sm:text-sm font-extrabold text-[#5C3A21]">
-          🥬 しいれ・たな
+          🥬 しいれ
         </button>
         <button id="tab-btn-upgrade" onclick="switchPrepTab('upgrade')" class="pixel-btn bg-[#FFFDF5] py-1.5 text-xs sm:text-sm font-extrabold text-[#5C3A21]">
           🏠 新商品・改装
@@ -427,7 +427,7 @@
       <div class="bg-[#FEF3C7] border-t-4 border-[#5C3A21] px-3 sm:px-4 py-2.5 flex flex-col sm:flex-row items-center justify-between gap-2">
         <div class="flex items-center gap-3 text-xs sm:text-sm font-extrabold text-[#5C3A21]">
           <span>しいれ：<span id="buy-total-cost" class="text-[#DC2626] text-base">0えん</span></span>
-          <span class="text-[#047857]">（うれるざいこ <span id="buy-total-stock">0</span>こ）</span>
+          <span class="text-[#047857]">（ざいこ合計 <span id="buy-total-stock">0</span>こ）</span>
         </div>
         <button id="btn-start-day" class="pixel-btn w-full sm:w-auto bg-[#4ADE80] hover:bg-[#22C55E] text-[#14532D] font-extrabold px-5 py-2.5 text-sm sm:text-base">
           🏪 おみせを ひらく！
@@ -847,11 +847,6 @@
       { id: 'gold_apple',  name: 'おうごんりんご', buyPrice: 200, sellPrice: 350, unlockCost: 2500, secret: true }
     ];
 
-    // 店舗レベルごとの商品棚数：Lv.1で4つ、レベルアップごとに1つずつ増加（Lv.5で8つ）
-    function getMaxShelfCount(lv = state.shopLevel) {
-      return 3 + Math.max(1, lv);
-    }
-
     // 大量仕入れ割引（卸売パワー）：Lv.3で10%OFF、Lv.4で15%OFF、Lv.5で20%OFF
     function getWholesaleDiscountRate(lv = state.shopLevel) {
       if (lv >= 5) return 0.20;
@@ -878,27 +873,17 @@
       return prod.sellPrice + getBrandPriceBonus(lv);
     }
 
-    // 現在、商品棚に並べる設定になっている商品IDリスト
+    // 解放済みの全商品を陳列対象として返す
     function getActiveShelfProducts() {
-      const maxShelves = getMaxShelfCount();
-      if (!Array.isArray(state.shelfProducts)) {
-        state.shelfProducts = state.unlockedProducts.slice(0, maxShelves);
-      }
-      const valid = state.shelfProducts.filter(id => state.unlockedProducts.includes(id));
-      const unique = [...new Set(valid)].slice(0, maxShelves);
-      if (unique.length === 0 && state.unlockedProducts.length > 0) {
-        unique.push(state.unlockedProducts[0]);
-      }
-      state.shelfProducts = unique;
-      return unique;
+      return PRODUCTS.filter(p => state.unlockedProducts.includes(p.id)).map(p => p.id);
     }
 
     const SHOP_LEVELS = [
-      { level: 1, name: 'きばこの ろてん',             cost: 0,    desc: '商品だな 4こ！ スタートの おみせ（おきゃくさん 4〜6にん）' },
-      { level: 2, name: 'しましまテントの やおやさん', cost: 100,  desc: '商品だな 5こ(+1)＆「＋5しいれ」解放！ おきゃくさん 6〜8にん！' },
-      { level: 3, name: 'おしゃれな マルシェショップ', cost: 250,  desc: '商品だな 6こ＆「＋10しいれ」＆アルバイト店員！ しいれ10%OFF＆ありがとうチップ発生！' },
-      { level: 4, name: 'みんなの フレッシュスーパー', cost: 500,  desc: '商品だな 7こ＆警備員・番犬！ しいれ15%OFF＆ぜんぴん売値+2えん！' },
-      { level: 5, name: 'ロイヤル ゴールデンパレス',   cost: 3000, desc: '👑 商品だな 8こ！ しいれ20%OFF＆ぜんぴん売値+5えん！ 最大30こ まとめがい！', secret: true }
+      { level: 1, name: 'きばこの ろてん',             cost: 0,    desc: 'ひろびろ スタートの おみせ！ おきゃくさん 4〜6にん' },
+      { level: 2, name: 'しましまテントの やおやさん', cost: 100,  desc: '「＋5しいれ」解放！ おみせが ひろくなって おきゃくさん 6〜8にん！' },
+      { level: 3, name: 'おしゃれな マルシェショップ', cost: 250,  desc: '「＋10しいれ」＆アルバイト店員！ しいれ10%OFF＆ありがとうチップ発生！' },
+      { level: 4, name: 'みんなの フレッシュスーパー', cost: 500,  desc: '警備員・番犬が お店をまもる！ しいれ15%OFF＆ぜんぴん売値+2えん！' },
+      { level: 5, name: 'ロイヤル ゴールデンパレス',   cost: 3000, desc: '👑 ひみつの 超豪華デパート！ しいれ20%OFF＆売値+5えん！ 最大30こ まとめがい！', secret: true }
     ];
 
     const DECORS = [
@@ -960,7 +945,6 @@
         activeTab: 'buy',
         shopLevel: 1,
         unlockedProducts: ['moyashi', 'ninjin', 'jagaimo', 'tomato'],
-        shelfProducts: ['moyashi', 'ninjin', 'jagaimo', 'tomato'],
         ownedDecors: [],
         placedDecors: [null, null, null, null, null, null, null, null, null, null, null, null],
         selectedDecorForPlace: null,
@@ -1000,7 +984,6 @@
           money: state.money,
           shopLevel: state.shopLevel,
           unlockedProducts: state.unlockedProducts,
-          shelfProducts: state.shelfProducts,
           ownedDecors: state.ownedDecors,
           placedDecors: state.placedDecors,
           secretUnlocked: state.secretUnlocked,
@@ -1022,11 +1005,6 @@
         if (typeof data.money === 'number') state.money = data.money;
         if (typeof data.shopLevel === 'number') state.shopLevel = data.shopLevel;
         if (Array.isArray(data.unlockedProducts)) state.unlockedProducts = data.unlockedProducts;
-        if (Array.isArray(data.shelfProducts)) {
-          state.shelfProducts = data.shelfProducts.filter(id => state.unlockedProducts.includes(id));
-        } else {
-          state.shelfProducts = state.unlockedProducts.slice(0, getMaxShelfCount(state.shopLevel));
-        }
         if (Array.isArray(data.ownedDecors)) state.ownedDecors = data.ownedDecors;
         if (typeof data.secretUnlocked === 'boolean') state.secretUnlocked = data.secretUnlocked;
         if (typeof data.nextFeverDay === 'number') state.nextFeverDay = data.nextFeverDay;
@@ -2005,12 +1983,13 @@
           { x:  sideX, z:  1.1, standX:  sideX - standOffset, standZ:  1.1 }
         );
       } else {
-        const sideZs = maxSlots <= 6 ? [-2.1, -0.3, 1.5] : [-2.4, -0.9, 0.6, 2.1];
-        for (let i = 0; i < sideZs.length; i++) {
-          const z = sideZs[i];
-          slotConfigs.push({ x: -sideX, z, standX: -sideX + standOffset, standZ: z });
-          slotConfigs.push({ x:  sideX, z, standX:  sideX - standOffset, standZ: z });
-        }
+        const leftZs = [-2.5, -1.2, 0.1, 1.4, 2.5];
+        leftZs.forEach(z => slotConfigs.push({ x: -sideX, z, standX: -sideX + standOffset, standZ: z }));
+        leftZs.forEach(z => slotConfigs.push({ x:  sideX, z, standX:  sideX - standOffset, standZ: z }));
+        const centerXs = [-3.6, -2.4, -1.2, 0.0, 1.2, 2.4, 3.6];
+        centerXs.forEach(x => slotConfigs.push({ x, z: 0.2, standX: x, standZ: -1.05 }));
+        const frontXs = [-3.6, -2.4, -1.2, 0.0, 1.2, 2.4, 3.6];
+        frontXs.forEach(x => slotConfigs.push({ x, z: 2.2, standX: x, standZ: 1.05 }));
       }
 
       unlockedList.forEach((prod, idx) => {
@@ -2423,8 +2402,8 @@
       }
     }
     const PART_TIMER_HOME = { x: -2.15, z: -3.55 };
-    const GUARD_HOME      = { x:  3.25, z:  2.35 };
-    const WATCHDOG_HOME   = { x: -3.25, z:  2.35 };
+    const GUARD_HOME      = { x:  4.85, z:  2.55 };
+    const WATCHDOG_HOME   = { x: -4.85, z:  2.55 };
 
     let partTimerAction = { targetProductId: null, targetX: PART_TIMER_HOME.x, targetZ: PART_TIMER_HOME.z, stayTimer: 0, cooldown: 1.0, walkTime: 0 };
     let guardAction     = { attackCooldown: 0, walkTime: 0 };
@@ -4291,7 +4270,7 @@
       document.getElementById('hud-day').textContent = `${state.day}にちめ`;
       document.getElementById('hud-money').textContent = `${state.money}えん`;
       const shopInfo = SHOP_LEVELS.find(s => s.level === state.shopLevel) || SHOP_LEVELS[0];
-      document.getElementById('hud-shop-rank').textContent = `Lv.${shopInfo.level} ${shopInfo.name.split(' ')[1] || shopInfo.name}（たな${getMaxShelfCount()}）`;
+      document.getElementById('hud-shop-rank').textContent = `Lv.${shopInfo.level} ${shopInfo.name.split(' ')[1] || shopInfo.name}`;
 
       const custWrap = document.getElementById('hud-customers-wrap');
       const feverBadge = document.getElementById('hud-fever-badge');
@@ -4388,41 +4367,9 @@
       return PRODUCTS.reduce((sum, p) => sum + (state.buyCart[p.id] || 0) * getEffectiveBuyPrice(p), 0);
     }
 
-    // 現在、商品棚にセットされている商品の合計在庫（開店時に販売可能な数）
     function getTotalStockAfterBuy() {
-      const activeIds = getActiveShelfProducts();
-      return activeIds.reduce((sum, pid) => sum + (state.stock[pid] || 0) + (state.shelfStock[pid] || 0) + (state.buyCart[pid] || 0), 0);
+      return PRODUCTS.reduce((sum, p) => sum + (state.stock[p.id] || 0) + (state.shelfStock[p.id] || 0) + (state.buyCart[p.id] || 0), 0);
     }
-
-    window.toggleProductOnShelf = function(productId) {
-      if (!state.unlockedProducts.includes(productId)) return;
-      const active = getActiveShelfProducts();
-      const maxShelves = getMaxShelfCount();
-      if (active.includes(productId)) {
-        if (active.length <= 1) {
-          showToast('たなには 1つ以上 おいておこう！');
-          return;
-        }
-        state.shelfProducts = active.filter(id => id !== productId);
-        // 棚から外した商品は奥の在庫に戻す
-        if ((state.shelfStock[productId] || 0) > 0) {
-          state.stock[productId] = (state.stock[productId] || 0) + state.shelfStock[productId];
-          state.shelfStock[productId] = 0;
-        }
-        SoundFX.click();
-      } else {
-        if (active.length >= maxShelves) {
-          showToast(`商品だなは いっぱい（最大${maxShelves}こ）！ ほかの商品を 外すか 店舗Lvを上げよう！`);
-          SoundFX.error();
-          return;
-        }
-        state.shelfProducts = [...active, productId];
-        SoundFX.restock();
-      }
-      rebuildShop3D();
-      saveGame();
-      renderPrepAll();
-    };
 
     function renderPrepAll() {
       const cartCost = getCartCost();
@@ -4443,12 +4390,10 @@
       const list = document.getElementById('tab-content-buy');
       list.innerHTML = '';
 
-      const maxShelves = getMaxShelfCount();
-      const activeShelves = getActiveShelfProducts();
       const discountPct = Math.round(getWholesaleDiscountRate() * 100);
       const brandBonus = getBrandPriceBonus();
 
-      // 商品棚の使用状況＆店舗ボーナスバー
+      // 店舗ボーナス発動中のバッジ表示
       const bonusBadges = [];
       if (discountPct > 0) bonusBadges.push(`🏷️ しいれ${discountPct}%OFF`);
       if (brandBonus > 0) bonusBadges.push(`✨ 売値+${brandBonus}えん`);
@@ -4456,22 +4401,17 @@
       if (state.shopLevel >= 3) bonusBadges.push(`🧑‍🍳 アルバイト店員`);
       if (state.shopLevel >= 4) bonusBadges.push(`👮 警備員＆🐕 番犬`);
 
-      const shelfBanner = document.createElement('div');
-      shelfBanner.className = 'bg-[#E0F2FE] border-2 border-[#0284C7] rounded-xl px-3 py-2 space-y-1 text-xs font-extrabold text-[#0369A1]';
-      shelfBanner.innerHTML = `
-        <div class="flex items-center justify-between gap-2">
-          <span>🗄️ 商品だな：${activeShelves.length} / ${maxShelves}こ 使用中</span>
-          <span class="text-[11px] font-bold text-[#0C4A6E]">店舗Lvアップで +1こ増加！</span>
-        </div>
-        ${bonusBadges.length > 0 ? `<div class="flex flex-wrap gap-1 pt-0.5">${bonusBadges.map(b => `<span class="bg-white/90 text-[#0C4A6E] border border-[#0284C7] rounded-md px-1.5 py-0.5 text-[10px]">${b}</span>`).join('')}</div>` : ''}
-      `;
-      list.appendChild(shelfBanner);
+      if (bonusBadges.length > 0) {
+        const bonusBanner = document.createElement('div');
+        bonusBanner.className = 'bg-[#E0F2FE] border-2 border-[#0284C7] rounded-xl px-3 py-1.5 flex flex-wrap items-center gap-1 text-xs font-extrabold text-[#0369A1]';
+        bonusBanner.innerHTML = `<span class="mr-1">🌟 店舗ボーナス：</span>` + bonusBadges.map(b => `<span class="bg-white/90 text-[#0C4A6E] border border-[#0284C7] rounded-md px-1.5 py-0.5 text-[10px]">${b}</span>`).join('');
+        list.appendChild(bonusBanner);
+      }
 
-      // 棚に置いている商品 → 解放済み（棚外）→ 未解放 の順に並べる
+      // 解放済みの商品を上に、未解放の商品を下に並べる
       const visibleProducts = PRODUCTS.filter(p => !p.secret || state.secretUnlocked);
       const sortedProducts = [
-        ...visibleProducts.filter(p => activeShelves.includes(p.id)),
-        ...visibleProducts.filter(p => state.unlockedProducts.includes(p.id) && !activeShelves.includes(p.id)),
+        ...visibleProducts.filter(p => state.unlockedProducts.includes(p.id)),
         ...visibleProducts.filter(p => !state.unlockedProducts.includes(p.id))
       ];
 
@@ -4494,7 +4434,6 @@
           return;
         }
 
-        const isOnShelf = activeShelves.includes(p.id);
         const effBuy = getEffectiveBuyPrice(p);
         const effSell = getEffectiveSellPrice(p);
         const profit = effSell - effBuy;
@@ -4520,9 +4459,7 @@
         ` : '';
 
         const row = document.createElement('div');
-        row.className = `flex items-center justify-between gap-2 border-2 rounded-2xl p-2 shadow-sm ${
-          isOnShelf ? 'bg-[#FFFDF5] border-[#16A34A]' : 'bg-[#F8FAFC] border-[#CBD5E1]'
-        }`;
+        row.className = 'flex items-center justify-between gap-2 bg-[#FFFDF5] border-2 border-[#D6B88D] rounded-2xl p-2 shadow-sm';
         row.innerHTML = `
           <div class="flex items-center gap-2 min-w-0">
             <img src="${iconUrls[p.id]}" alt="${p.name}" class="w-11 h-11 sm:w-12 sm:h-12 pixel-art bg-[#FEF3C7] rounded-xl p-1 border-2 border-[#5C3A21] shrink-0">
@@ -4530,13 +4467,6 @@
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="text-sm sm:text-base font-extrabold text-[#5C3A21]">${p.name}</span>
                 ${currentStock > 0 ? `<span class="text-[10px] font-bold bg-[#DCFCE7] text-[#15803D] px-1.5 py-0.5 rounded border border-[#15803D]">ざいこ ${currentStock}</span>` : ''}
-                <button onclick="toggleProductOnShelf('${p.id}')" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded border-2 ${
-                  isOnShelf
-                    ? 'bg-[#4ADE80] border-[#15803D] text-[#14532D]'
-                    : 'bg-white border-[#64748B] text-[#475569]'
-                }">
-                  ${isOnShelf ? '✅ たなに陳列中' : '＋ たなに置く'}
-                </button>
               </div>
               <div class="text-[11px] sm:text-xs font-bold text-[#78350F] mt-0.5">
                 しいれ ${buyPriceHtml} → うりね ${sellPriceHtml}
@@ -4698,10 +4628,6 @@
 
       state.money -= prod.unlockCost;
       state.unlockedProducts.push(productId);
-      const active = getActiveShelfProducts();
-      if (active.length < getMaxShelfCount()) {
-        state.shelfProducts = [...active, productId];
-      }
       SoundFX.upgrade();
       rebuildShop3D();
       updateHUD();
