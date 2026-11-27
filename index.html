@@ -248,7 +248,7 @@
       </div>
       <div class="pixel-panel px-2.5 py-1 hidden sm:flex items-center gap-1 bg-[#E0F2FE] whitespace-nowrap shrink-0">
         <span class="text-sm">🏪</span>
-        <span id="hud-shop-rank" class="text-xs sm:text-sm font-extrabold text-[#0369A1]">Lv.1 ろてん</span>
+        <span id="hud-shop-rank" class="text-xs sm:text-sm font-extrabold text-[#0369A1]">Lv.1 ろてん（たな4）</span>
       </div>
       <div id="hud-customers-wrap" class="pixel-panel px-2.5 py-1 hidden items-center gap-1 bg-[#ECFDF5]">
         <span class="text-sm">👥</span>
@@ -410,7 +410,7 @@
 
       <div class="grid grid-cols-3 gap-1.5 bg-[#F4E4C1] px-3 pt-2 pb-1.5 border-b-4 border-[#5C3A21]">
         <button id="tab-btn-buy" onclick="switchPrepTab('buy')" class="pixel-btn tab-active bg-[#FFFDF5] py-1.5 text-xs sm:text-sm font-extrabold text-[#5C3A21]">
-          🥬 しいれ
+          🥬 しいれ・たな
         </button>
         <button id="tab-btn-upgrade" onclick="switchPrepTab('upgrade')" class="pixel-btn bg-[#FFFDF5] py-1.5 text-xs sm:text-sm font-extrabold text-[#5C3A21]">
           🏠 新商品・改装
@@ -427,7 +427,7 @@
       <div class="bg-[#FEF3C7] border-t-4 border-[#5C3A21] px-3 sm:px-4 py-2.5 flex flex-col sm:flex-row items-center justify-between gap-2">
         <div class="flex items-center gap-3 text-xs sm:text-sm font-extrabold text-[#5C3A21]">
           <span>しいれ：<span id="buy-total-cost" class="text-[#DC2626] text-base">0えん</span></span>
-          <span class="text-[#047857]">（ざいこ合計 <span id="buy-total-stock">0</span>こ）</span>
+          <span class="text-[#047857]">（うれるざいこ <span id="buy-total-stock">0</span>こ）</span>
         </div>
         <button id="btn-start-day" class="pixel-btn w-full sm:w-auto bg-[#4ADE80] hover:bg-[#22C55E] text-[#14532D] font-extrabold px-5 py-2.5 text-sm sm:text-base">
           🏪 おみせを ひらく！
@@ -847,12 +847,58 @@
       { id: 'gold_apple',  name: 'おうごんりんご', buyPrice: 200, sellPrice: 350, unlockCost: 2500, secret: true }
     ];
 
+    // 店舗レベルごとの商品棚数：Lv.1で4つ、レベルアップごとに1つずつ増加（Lv.5で8つ）
+    function getMaxShelfCount(lv = state.shopLevel) {
+      return 3 + Math.max(1, lv);
+    }
+
+    // 大量仕入れ割引（卸売パワー）：Lv.3で10%OFF、Lv.4で15%OFF、Lv.5で20%OFF
+    function getWholesaleDiscountRate(lv = state.shopLevel) {
+      if (lv >= 5) return 0.20;
+      if (lv === 4) return 0.15;
+      if (lv === 3) return 0.10;
+      return 0;
+    }
+
+    // お店ブランド力ボーナス（売値アップ）：Lv.4で全品+2円、Lv.5で+5円
+    function getBrandPriceBonus(lv = state.shopLevel) {
+      if (lv >= 5) return 5;
+      if (lv === 4) return 2;
+      return 0;
+    }
+
+    // 現在の店舗レベルを反映した仕入れ値（最低1円）
+    function getEffectiveBuyPrice(prod, lv = state.shopLevel) {
+      const rate = getWholesaleDiscountRate(lv);
+      return Math.max(1, Math.floor(prod.buyPrice * (1 - rate)));
+    }
+
+    // 現在の店舗レベルを反映した売値
+    function getEffectiveSellPrice(prod, lv = state.shopLevel) {
+      return prod.sellPrice + getBrandPriceBonus(lv);
+    }
+
+    // 現在、商品棚に並べる設定になっている商品IDリスト
+    function getActiveShelfProducts() {
+      const maxShelves = getMaxShelfCount();
+      if (!Array.isArray(state.shelfProducts)) {
+        state.shelfProducts = state.unlockedProducts.slice(0, maxShelves);
+      }
+      const valid = state.shelfProducts.filter(id => state.unlockedProducts.includes(id));
+      const unique = [...new Set(valid)].slice(0, maxShelves);
+      if (unique.length === 0 && state.unlockedProducts.length > 0) {
+        unique.push(state.unlockedProducts[0]);
+      }
+      state.shelfProducts = unique;
+      return unique;
+    }
+
     const SHOP_LEVELS = [
-      { level: 1, name: 'きばこの ろてん',             cost: 0,    desc: 'ひろびろ スタートの おみせ！ おきゃくさん 4〜6にん' },
-      { level: 2, name: 'しましまテントの やおやさん', cost: 100,  desc: 'おみせが ひろくなって おきゃくさん 6〜8にん！' },
-      { level: 3, name: 'おしゃれな マルシェショップ', cost: 250,  desc: 'もっと ひろい おみせ！ たまに 2こ まとめがい！' },
-      { level: 4, name: 'みんなの フレッシュスーパー', cost: 500,  desc: '大型スーパー！ 最大10こ まとめがい！' },
-      { level: 5, name: 'ロイヤル ゴールデンパレス',   cost: 3000, desc: '👑 ひみつの 超豪華デパート！ おかねもちが 最大30こ まとめがい！', secret: true }
+      { level: 1, name: 'きばこの ろてん',             cost: 0,    desc: '商品だな 4こ！ スタートの おみせ（おきゃくさん 4〜6にん）' },
+      { level: 2, name: 'しましまテントの やおやさん', cost: 100,  desc: '商品だな 5こ(+1)＆「＋5しいれ」解放！ おきゃくさん 6〜8にん！' },
+      { level: 3, name: 'おしゃれな マルシェショップ', cost: 250,  desc: '商品だな 6こ＆「＋10しいれ」＆アルバイト店員！ しいれ10%OFF＆ありがとうチップ発生！' },
+      { level: 4, name: 'みんなの フレッシュスーパー', cost: 500,  desc: '商品だな 7こ＆警備員・番犬！ しいれ15%OFF＆ぜんぴん売値+2えん！' },
+      { level: 5, name: 'ロイヤル ゴールデンパレス',   cost: 3000, desc: '👑 商品だな 8こ！ しいれ20%OFF＆ぜんぴん売値+5えん！ 最大30こ まとめがい！', secret: true }
     ];
 
     const DECORS = [
@@ -914,6 +960,7 @@
         activeTab: 'buy',
         shopLevel: 1,
         unlockedProducts: ['moyashi', 'ninjin', 'jagaimo', 'tomato'],
+        shelfProducts: ['moyashi', 'ninjin', 'jagaimo', 'tomato'],
         ownedDecors: [],
         placedDecors: [null, null, null, null, null, null, null, null, null, null, null, null],
         selectedDecorForPlace: null,
@@ -953,6 +1000,7 @@
           money: state.money,
           shopLevel: state.shopLevel,
           unlockedProducts: state.unlockedProducts,
+          shelfProducts: state.shelfProducts,
           ownedDecors: state.ownedDecors,
           placedDecors: state.placedDecors,
           secretUnlocked: state.secretUnlocked,
@@ -974,6 +1022,11 @@
         if (typeof data.money === 'number') state.money = data.money;
         if (typeof data.shopLevel === 'number') state.shopLevel = data.shopLevel;
         if (Array.isArray(data.unlockedProducts)) state.unlockedProducts = data.unlockedProducts;
+        if (Array.isArray(data.shelfProducts)) {
+          state.shelfProducts = data.shelfProducts.filter(id => state.unlockedProducts.includes(id));
+        } else {
+          state.shelfProducts = state.unlockedProducts.slice(0, getMaxShelfCount(state.shopLevel));
+        }
         if (Array.isArray(data.ownedDecors)) state.ownedDecors = data.ownedDecors;
         if (typeof data.secretUnlocked === 'boolean') state.secretUnlocked = data.secretUnlocked;
         if (typeof data.nextFeverDay === 'number') state.nextFeverDay = data.nextFeverDay;
@@ -1549,6 +1602,7 @@
        ========================================================================= */
     let scene, camera, renderer, raycaster;
     let shopGroup, decorGroup, spotMarkersGroup, clerkGroup;
+    let partTimerGroup, guardGroup, watchdogGroup;
     let shelfGroups = {};
     let shelfAlertSprites = {};
     let shelfPositions = {};
@@ -1631,6 +1685,7 @@
       rebuildShop3D();
       rebuildDecor3D();
       buildClerk();
+      buildHelpers();
 
       window.addEventListener('resize', onWindowResize);
       setupPointerControls(renderer.domElement);
@@ -1813,7 +1868,8 @@
       shelfHitboxes = [];
 
       const lv = state.shopLevel;
-      const unlockedList = PRODUCTS.filter(p => state.unlockedProducts.includes(p.id));
+      const activeIds = getActiveShelfProducts();
+      const unlockedList = activeIds.map(id => PRODUCTS.find(p => p.id === id)).filter(Boolean);
       const shopW = lv >= 5 ? 16.4 : (lv === 4 ? 15.2 : (lv === 3 ? 13.6 : (lv === 2 ? 12.4 : 11.4)));
       const shopD = 8.4;
       const shopCenterZ = -1.2;
@@ -1949,13 +2005,12 @@
           { x:  sideX, z:  1.1, standX:  sideX - standOffset, standZ:  1.1 }
         );
       } else {
-        const leftZs = [-2.5, -1.2, 0.1, 1.4, 2.5];
-        leftZs.forEach(z => slotConfigs.push({ x: -sideX, z, standX: -sideX + standOffset, standZ: z }));
-        leftZs.forEach(z => slotConfigs.push({ x:  sideX, z, standX:  sideX - standOffset, standZ: z }));
-        const centerXs = [-3.6, -2.4, -1.2, 0.0, 1.2, 2.4, 3.6];
-        centerXs.forEach(x => slotConfigs.push({ x, z: 0.2, standX: x, standZ: -1.05 }));
-        const frontXs = [-3.6, -2.4, -1.2, 0.0, 1.2, 2.4, 3.6];
-        frontXs.forEach(x => slotConfigs.push({ x, z: 2.2, standX: x, standZ: 1.05 }));
+        const sideZs = maxSlots <= 6 ? [-2.1, -0.3, 1.5] : [-2.4, -0.9, 0.6, 2.1];
+        for (let i = 0; i < sideZs.length; i++) {
+          const z = sideZs[i];
+          slotConfigs.push({ x: -sideX, z, standX: -sideX + standOffset, standZ: z });
+          slotConfigs.push({ x:  sideX, z, standX:  sideX - standOffset, standZ: z });
+        }
       }
 
       unlockedList.forEach((prod, idx) => {
@@ -1997,6 +2052,7 @@
       });
 
       updateShelves3D();
+      updateHelpersVisibility();
     }
 
     function rebuildDecor3D() {
@@ -2366,12 +2422,329 @@
         clerkGroup.rotation.y = 0;
       }
     }
+    const PART_TIMER_HOME = { x: -2.15, z: -3.55 };
+    const GUARD_HOME      = { x:  3.25, z:  2.35 };
+    const WATCHDOG_HOME   = { x: -3.25, z:  2.35 };
+
+    let partTimerAction = { targetProductId: null, targetX: PART_TIMER_HOME.x, targetZ: PART_TIMER_HOME.z, stayTimer: 0, cooldown: 1.0, walkTime: 0 };
+    let guardAction     = { attackCooldown: 0, walkTime: 0 };
+    let watchdogAction  = { attackCooldown: 0, walkTime: 0 };
+
+    function buildHelpers() {
+      // アルバイト店員（Lv.3〜：水色エプロン）
+      partTimerGroup = new THREE.Group();
+      const ptBody = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.7, 0.42), new THREE.MeshLambertMaterial({ color: 0x38BDF8 }));
+      ptBody.position.y = 0.8;
+      const ptHeadMats = [
+        new THREE.MeshLambertMaterial({ color: 0x78350F }),
+        new THREE.MeshLambertMaterial({ color: 0x78350F }),
+        new THREE.MeshLambertMaterial({ color: 0x78350F }),
+        new THREE.MeshLambertMaterial({ color: 0xFFE0BD }),
+        new THREE.MeshLambertMaterial({ map: Textures.clerkFace }),
+        new THREE.MeshLambertMaterial({ color: 0x78350F })
+      ];
+      const ptHead = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.56, 0.56), ptHeadMats);
+      ptHead.position.y = 1.48;
+      const ptCap = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.16, 0.62), new THREE.MeshLambertMaterial({ color: 0x0284C7 }));
+      ptCap.position.y = 1.82;
+      const ptArmGeo = new THREE.BoxGeometry(0.16, 0.46, 0.16);
+      const ptArmMat = new THREE.MeshLambertMaterial({ color: 0xFFE0BD });
+      const ptLeftArm = new THREE.Mesh(ptArmGeo, ptArmMat); ptLeftArm.position.set(-0.39, 0.85, 0);
+      const ptRightArm = new THREE.Mesh(ptArmGeo, ptArmMat); ptRightArm.position.set(0.39, 0.85, 0);
+      partTimerGroup.add(ptBody, ptHead, ptCap, ptLeftArm, ptRightArm);
+      partTimerGroup.userData = { leftArm: ptLeftArm, rightArm: ptRightArm };
+      scene.add(partTimerGroup);
+
+      // 商店街の警備員（Lv.4〜：紺色制服＆ゴールドバッジ＆警棒）
+      guardGroup = new THREE.Group();
+      const gBody = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.78, 0.46), new THREE.MeshLambertMaterial({ color: 0x1E3A8A }));
+      gBody.position.y = 0.86;
+      const gBadge = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.06), new THREE.MeshBasicMaterial({ color: 0xFACC15 }));
+      gBadge.position.set(0.16, 1.02, 0.24);
+      const gHeadMats = [
+        new THREE.MeshLambertMaterial({ color: 0x1E293B }),
+        new THREE.MeshLambertMaterial({ color: 0x1E293B }),
+        new THREE.MeshLambertMaterial({ color: 0x1E293B }),
+        new THREE.MeshLambertMaterial({ color: 0xFFE0BD }),
+        new THREE.MeshLambertMaterial({ map: Textures.customerFace }),
+        new THREE.MeshLambertMaterial({ color: 0x1E293B })
+      ];
+      const gHead = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), gHeadMats);
+      gHead.position.y = 1.58;
+      const gCap = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.18, 0.68), new THREE.MeshLambertMaterial({ color: 0x0F172A }));
+      gCap.position.y = 1.94;
+      const gCapEmblem = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.08), new THREE.MeshBasicMaterial({ color: 0xFACC15 }));
+      gCapEmblem.position.set(0, 1.95, 0.35);
+      const gArmGeo = new THREE.BoxGeometry(0.18, 0.5, 0.18);
+      const gArmMat = new THREE.MeshLambertMaterial({ color: 0x1E3A8A });
+      const gLeftArm = new THREE.Mesh(gArmGeo, gArmMat); gLeftArm.position.set(-0.44, 0.9, 0);
+      const gRightArm = new THREE.Mesh(gArmGeo, gArmMat); gRightArm.position.set(0.44, 0.9, 0);
+      const baton = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.42, 0.09), new THREE.MeshLambertMaterial({ color: 0x475569 }));
+      baton.position.set(0, -0.25, 0.16);
+      baton.rotation.x = 0.7;
+      gRightArm.add(baton);
+      guardGroup.add(gBody, gBadge, gHead, gCap, gCapEmblem, gLeftArm, gRightArm);
+      guardGroup.userData = { leftArm: gLeftArm, rightArm: gRightArm };
+      scene.add(guardGroup);
+
+      // 頼もしい番犬（Lv.4〜：しばいぬ風ボクセル犬）
+      watchdogGroup = new THREE.Group();
+      const dBody = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.36, 0.72), new THREE.MeshLambertMaterial({ color: 0xD97706 }));
+      dBody.position.set(0, 0.42, 0);
+      const dBelly = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.58), new THREE.MeshLambertMaterial({ color: 0xFEF3C7 }));
+      dBelly.position.set(0, 0.28, 0);
+      const dHead = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.38, 0.4), new THREE.MeshLambertMaterial({ color: 0xD97706 }));
+      dHead.position.set(0, 0.68, 0.34);
+      const dSnout = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.2), new THREE.MeshLambertMaterial({ color: 0xFEF3C7 }));
+      dSnout.position.set(0, 0.6, 0.56);
+      const dNose = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.08), new THREE.MeshLambertMaterial({ color: 0x0F172A }));
+      dNose.position.set(0, 0.65, 0.66);
+      const dEarGeo = new THREE.BoxGeometry(0.12, 0.18, 0.1);
+      const dEarMat = new THREE.MeshLambertMaterial({ color: 0xB45309 });
+      const dEarL = new THREE.Mesh(dEarGeo, dEarMat); dEarL.position.set(-0.14, 0.94, 0.3);
+      const dEarR = new THREE.Mesh(dEarGeo, dEarMat); dEarR.position.set( 0.14, 0.94, 0.3);
+      const dCollar = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.1, 0.14), new THREE.MeshLambertMaterial({ color: 0xEF4444 }));
+      dCollar.position.set(0, 0.54, 0.24);
+      const dTail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.28, 0.1), new THREE.MeshLambertMaterial({ color: 0xD97706 }));
+      dTail.position.set(0, 0.62, -0.38);
+      dTail.rotation.x = -0.5;
+      const dLegGeo = new THREE.BoxGeometry(0.12, 0.28, 0.12);
+      const dLegMat = new THREE.MeshLambertMaterial({ color: 0xB45309 });
+      [[-0.14, 0.14, 0.22], [0.14, 0.14, 0.22], [-0.14, 0.14, -0.22], [0.14, 0.14, -0.22]].forEach(([lx, ly, lz]) => {
+        const leg = new THREE.Mesh(dLegGeo, dLegMat);
+        leg.position.set(lx, ly, lz);
+        watchdogGroup.add(leg);
+      });
+      watchdogGroup.add(dBody, dBelly, dHead, dSnout, dNose, dEarL, dEarR, dCollar, dTail);
+      watchdogGroup.userData = { tail: dTail };
+      scene.add(watchdogGroup);
+
+      resetHelpersToHome();
+      updateHelpersVisibility();
+    }
+
+    function updateHelpersVisibility() {
+      if (partTimerGroup) partTimerGroup.visible = state.shopLevel >= 3;
+      if (guardGroup)     guardGroup.visible     = state.shopLevel >= 4;
+      if (watchdogGroup)  watchdogGroup.visible  = state.shopLevel >= 4;
+    }
+
+    function resetHelpersToHome() {
+      const floorY = state.shopLevel === 3 ? 0.35 : (state.shopLevel >= 5 ? 0.32 : (state.shopLevel === 4 ? 0.28 : 0.2));
+      partTimerAction = { targetProductId: null, targetX: PART_TIMER_HOME.x, targetZ: PART_TIMER_HOME.z, stayTimer: 0, cooldown: 1.0, walkTime: 0 };
+      guardAction     = { attackCooldown: 0, walkTime: 0 };
+      watchdogAction  = { attackCooldown: 0, walkTime: 0 };
+      if (partTimerGroup) {
+        partTimerGroup.position.set(PART_TIMER_HOME.x, floorY, PART_TIMER_HOME.z);
+        partTimerGroup.rotation.y = 0;
+      }
+      if (guardGroup) {
+        guardGroup.position.set(GUARD_HOME.x, floorY, GUARD_HOME.z);
+        guardGroup.rotation.y = 0;
+      }
+      if (watchdogGroup) {
+        watchdogGroup.position.set(WATCHDOG_HOME.x, floorY, WATCHDOG_HOME.z);
+        watchdogGroup.rotation.y = 0;
+      }
+    }
+
+    function updateHelpersAnimation(dt, time, floorY) {
+      // 1. アルバイト店員（Lv.3〜）：空の棚・減った棚を自動で補充
+      if (partTimerGroup && partTimerGroup.visible) {
+        const pt = partTimerAction;
+        if (state.phase === 'open') {
+          if (pt.targetProductId) {
+            const sp = shelfPositions[pt.targetProductId];
+            if (!sp || (state.stock[pt.targetProductId] || 0) <= 0 || (state.shelfStock[pt.targetProductId] || 0) >= SHELF_MAX) {
+              pt.targetProductId = null;
+            } else {
+              const dx = sp.standX - partTimerGroup.position.x;
+              const dz = sp.standZ - partTimerGroup.position.z;
+              const dist = Math.hypot(dx, dz);
+              if (dist > 0.16) {
+                const spd = hasActiveDecor('bench') ? 5.8 : 4.3;
+                partTimerGroup.position.x += (dx / dist) * spd * dt;
+                partTimerGroup.position.z += (dz / dist) * spd * dt;
+                partTimerGroup.rotation.y = Math.atan2(dx, dz);
+                pt.walkTime += dt * 14;
+                partTimerGroup.position.y = floorY + Math.abs(Math.sin(pt.walkTime)) * 0.1;
+              } else {
+                pt.stayTimer += dt;
+                partTimerGroup.position.y = floorY + Math.abs(Math.sin(pt.stayTimer * 18)) * 0.08;
+                if (pt.stayTimer >= 0.35) {
+                  const pid = pt.targetProductId;
+                  const refillAmt = state.shopLevel >= 5 ? 2 : 1;
+                  const add = Math.min(refillAmt, SHELF_MAX - (state.shelfStock[pid] || 0), state.stock[pid] || 0);
+                  if (add > 0) {
+                    state.stock[pid] -= add;
+                    state.shelfStock[pid] += add;
+                    SoundFX.restock();
+                    updateShelves3D();
+                    renderRestockBar();
+                    updateShopStatusMessage();
+                    spawnHappyEffects(partTimerGroup.position, 3, 1.3);
+                  }
+                  pt.targetProductId = null;
+                  pt.stayTimer = 0;
+                  pt.cooldown = state.shopLevel >= 5 ? 0.9 : 1.4;
+                }
+              }
+            }
+          } else {
+            pt.cooldown = Math.max(0, pt.cooldown - dt);
+            if (pt.cooldown <= 0) {
+              const activeIds = getActiveShelfProducts();
+              // まず完全に空の棚を優先、なければ減っている棚を補充
+              let pick = activeIds.find(id => (state.shelfStock[id] || 0) === 0 && (state.stock[id] || 0) > 0 && shelfPositions[id]);
+              if (!pick) {
+                pick = activeIds.find(id => (state.shelfStock[id] || 0) < SHELF_MAX && (state.stock[id] || 0) > 0 && shelfPositions[id]);
+              }
+              if (pick) {
+                pt.targetProductId = pick;
+                pt.stayTimer = 0;
+              }
+            }
+            if (!pt.targetProductId) {
+              const dx = PART_TIMER_HOME.x - partTimerGroup.position.x;
+              const dz = PART_TIMER_HOME.z - partTimerGroup.position.z;
+              const dist = Math.hypot(dx, dz);
+              if (dist > 0.16) {
+                partTimerGroup.position.x += (dx / dist) * 3.8 * dt;
+                partTimerGroup.position.z += (dz / dist) * 3.8 * dt;
+                partTimerGroup.rotation.y = Math.atan2(dx, dz);
+                pt.walkTime += dt * 12;
+                partTimerGroup.position.y = floorY + Math.abs(Math.sin(pt.walkTime)) * 0.08;
+              } else {
+                partTimerGroup.rotation.y = 0;
+                partTimerGroup.position.y = floorY + Math.sin(time * 0.0045 + 1.2) * 0.03;
+              }
+            }
+          }
+        } else {
+          partTimerGroup.position.y = floorY + Math.sin(time * 0.0045 + 1.2) * 0.03;
+        }
+      }
+
+      // 2. 警備員（Lv.4〜）：泥棒を優先して自動攻撃・撃退サポート
+      if (guardGroup && guardGroup.visible) {
+        guardAction.attackCooldown = Math.max(0, guardAction.attackCooldown - dt);
+        const aliveMice = activeMice.filter(m => m.state !== 'escaping' && !m.finished);
+        let targetObj = null;
+        let targetType = null;
+        if (state.phase === 'open') {
+          if (activeThief && activeThief.state !== 'escaping') {
+            targetObj = activeThief;
+            targetType = 'thief';
+          } else if (aliveMice.length > 0) {
+            targetObj = aliveMice[0];
+            targetType = 'mouse';
+          }
+        }
+
+        if (targetObj) {
+          const dx = targetObj.mesh.position.x - guardGroup.position.x;
+          const dz = targetObj.mesh.position.z - guardGroup.position.z;
+          const dist = Math.hypot(dx, dz);
+          guardGroup.rotation.y = Math.atan2(dx, dz);
+          if (dist > 1.15) {
+            guardGroup.position.x += (dx / dist) * 5.0 * dt;
+            guardGroup.position.z += (dz / dist) * 5.0 * dt;
+            guardAction.walkTime += dt * 15;
+            guardGroup.position.y = floorY + Math.abs(Math.sin(guardAction.walkTime)) * 0.1;
+          } else {
+            guardGroup.position.y = floorY;
+            guardGroup.userData.rightArm.rotation.x = -1.2 + Math.sin(time * 0.02) * 0.6;
+            if (guardAction.attackCooldown <= 0) {
+              if (targetType === 'thief') {
+                hitThief();
+                guardAction.attackCooldown = 1.05;
+              } else {
+                hitMouse(targetObj);
+                guardAction.attackCooldown = 1.25;
+              }
+            }
+          }
+        } else {
+          guardGroup.userData.rightArm.rotation.x = 0;
+          const dx = GUARD_HOME.x - guardGroup.position.x;
+          const dz = GUARD_HOME.z - guardGroup.position.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist > 0.16) {
+            guardGroup.position.x += (dx / dist) * 3.8 * dt;
+            guardGroup.position.z += (dz / dist) * 3.8 * dt;
+            guardGroup.rotation.y = Math.atan2(dx, dz);
+            guardAction.walkTime += dt * 12;
+            guardGroup.position.y = floorY + Math.abs(Math.sin(guardAction.walkTime)) * 0.08;
+          } else {
+            guardGroup.rotation.y = 0;
+            guardGroup.position.y = floorY + Math.sin(time * 0.004 + 2.0) * 0.025;
+          }
+        }
+      }
+
+      // 3. 番犬（Lv.4〜）：ねずみを優先して自動撃退サポート（泥棒にも加勢）
+      if (watchdogGroup && watchdogGroup.visible) {
+        watchdogAction.attackCooldown = Math.max(0, watchdogAction.attackCooldown - dt);
+        watchdogGroup.userData.tail.rotation.z = Math.sin(time * 0.016) * 0.45;
+        const aliveMice = activeMice.filter(m => m.state !== 'escaping' && !m.finished);
+        let targetObj = null;
+        let targetType = null;
+        if (state.phase === 'open') {
+          if (aliveMice.length > 0) {
+            targetObj = aliveMice[0];
+            targetType = 'mouse';
+          } else if (activeThief && activeThief.state !== 'escaping') {
+            targetObj = activeThief;
+            targetType = 'thief';
+          }
+        }
+
+        if (targetObj) {
+          const dx = targetObj.mesh.position.x - watchdogGroup.position.x;
+          const dz = targetObj.mesh.position.z - watchdogGroup.position.z;
+          const dist = Math.hypot(dx, dz);
+          watchdogGroup.rotation.y = Math.atan2(dx, dz);
+          if (dist > 1.0) {
+            watchdogGroup.position.x += (dx / dist) * 5.6 * dt;
+            watchdogGroup.position.z += (dz / dist) * 5.6 * dt;
+            watchdogAction.walkTime += dt * 18;
+            watchdogGroup.position.y = floorY + Math.abs(Math.sin(watchdogAction.walkTime)) * 0.14;
+          } else {
+            watchdogGroup.position.y = floorY + Math.abs(Math.sin(time * 0.022)) * 0.14;
+            if (watchdogAction.attackCooldown <= 0) {
+              if (targetType === 'mouse') {
+                hitMouse(targetObj);
+                watchdogAction.attackCooldown = 0.95;
+              } else {
+                hitThief();
+                watchdogAction.attackCooldown = 1.4;
+              }
+            }
+          }
+        } else {
+          const dx = WATCHDOG_HOME.x - watchdogGroup.position.x;
+          const dz = WATCHDOG_HOME.z - watchdogGroup.position.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist > 0.16) {
+            watchdogGroup.position.x += (dx / dist) * 4.2 * dt;
+            watchdogGroup.position.z += (dz / dist) * 4.2 * dt;
+            watchdogGroup.rotation.y = Math.atan2(dx, dz);
+            watchdogAction.walkTime += dt * 14;
+            watchdogGroup.position.y = floorY + Math.abs(Math.sin(watchdogAction.walkTime)) * 0.1;
+          } else {
+            watchdogGroup.rotation.y = 0;
+            watchdogGroup.position.y = floorY + Math.sin(time * 0.005) * 0.02;
+          }
+        }
+      }
+    }
+
 
     /* =========================================================================
        5. 店舗陳列（しなだし）＆ 複数お客さんの店内回遊システム
        ========================================================================= */
     function restockShelf(productId, amount = 1) {
-      if (!state.unlockedProducts.includes(productId)) return false;
+      if (!getActiveShelfProducts().includes(productId)) return false;
       const back = state.stock[productId] || 0;
       const shelf = state.shelfStock[productId] || 0;
       const space = SHELF_MAX - shelf;
@@ -2390,7 +2763,7 @@
     function restockAllShelves() {
       let moved = 0;
       let lastId = null;
-      state.unlockedProducts.forEach(pid => {
+      getActiveShelfProducts().forEach(pid => {
         const back = state.stock[pid] || 0;
         const shelf = state.shelfStock[pid] || 0;
         const add = Math.min(SHELF_MAX - shelf, back);
@@ -2417,7 +2790,7 @@
       if (!container) return;
       container.innerHTML = '';
 
-      state.unlockedProducts.forEach(pid => {
+      getActiveShelfProducts().forEach(pid => {
         const p = PRODUCTS.find(x => x.id === pid);
         const shelf = state.shelfStock[pid] || 0;
         const back = state.stock[pid] || 0;
@@ -2596,7 +2969,7 @@
         pedestrianSpawnTimer = state.isFeverDay ? (0.7 + Math.random() * 0.7) : (1.3 + Math.random() * 1.2);
       }
 
-      const hasAnyStock = PRODUCTS.some(p => (state.stock[p.id] + state.shelfStock[p.id]) > 0);
+      const hasAnyStock = getActiveShelfProducts().some(pid => ((state.stock[pid] || 0) + (state.shelfStock[pid] || 0)) > 0);
       const maxSimultaneous = state.isFeverDay ? 5 : 3;
 
       for (let i = pedestrians.length - 1; i >= 0; i--) {
@@ -3048,7 +3421,8 @@
     }
 
     function generateDesiredShoppingList(isRich = false) {
-      const unlocked = PRODUCTS.filter(p => state.unlockedProducts.includes(p.id));
+      const activeIds = getActiveShelfProducts();
+      const unlocked = activeIds.map(id => PRODUCTS.find(p => p.id === id)).filter(Boolean);
       let count = 1;
       const r = Math.random();
 
@@ -3326,14 +3700,15 @@
       if (cust.order) return;
 
       const items = cust.pickedProducts;
-      const total = items.reduce((s, p) => s + p.sellPrice, 0);
+      const total = items.reduce((s, p) => s + getEffectiveSellPrice(p), 0);
       const payment = generatePaymentForTotal(total);
 
       cust.order = {
         items,
         price: total,
         paidTotal: payment.total,
-        paidCoins: payment.coins
+        paidCoins: payment.coins,
+        hadMistake: false
       };
 
       SoundFX.arrive();
@@ -3371,6 +3746,7 @@
       const itemsListEl = document.getElementById('reg-items-list');
       itemsListEl.innerHTML = '';
       items.forEach(p => {
+        const effSell = getEffectiveSellPrice(p);
         const row = document.createElement('div');
         row.className = 'flex items-center justify-between gap-1 text-xs font-extrabold text-[#5C3A21]';
         row.innerHTML = `
@@ -3378,7 +3754,7 @@
             <img src="${iconUrls[p.id]}" class="w-6 h-6 pixel-art bg-white rounded border border-[#5C3A21]">
             <span class="truncate">${p.name}</span>
           </div>
-          <span class="text-[#DC2626] shrink-0">${p.sellPrice}えん</span>
+          <span class="text-[#DC2626] shrink-0">${effSell}えん</span>
         `;
         itemsListEl.appendChild(row);
       });
@@ -3428,7 +3804,7 @@
         document.getElementById('shop-status-text').textContent = `🧾 レジに ${registerQueue.length}にん ならんでいるよ！「レジへ！」をおしてね`;
         return;
       }
-      const needsRestock = state.unlockedProducts.some(pid => (state.shelfStock[pid] || 0) === 0 && (state.stock[pid] || 0) > 0);
+      const needsRestock = getActiveShelfProducts().some(pid => (state.shelfStock[pid] || 0) === 0 && (state.stock[pid] || 0) > 0);
       if (needsRestock) {
         document.getElementById('shop-status-text').textContent = '⚠️ たなが からっぽ！ したのボタンか たなをタップして ならべよう！';
         return;
@@ -3653,6 +4029,8 @@
         }
       }
 
+      updateHelpersAnimation(dt, time, floorY);
+
       animatedDecors.forEach(item => {
         if (item.type === 'balloon') {
           item.mesh.position.y = 1.5 + Math.sin(time * 0.003) * 0.08;
@@ -3680,7 +4058,7 @@
       }
 
       if (state.phase === 'open') {
-        const hasAnyStock = PRODUCTS.some(p => (state.stock[p.id] + state.shelfStock[p.id]) > 0);
+        const hasAnyStock = getActiveShelfProducts().some(pid => ((state.stock[pid] || 0) + (state.shelfStock[pid] || 0)) > 0);
         const maxSimultaneous = state.isFeverDay ? 5 : 3;
         dayElapsedTime += dt;
 
@@ -3913,7 +4291,7 @@
       document.getElementById('hud-day').textContent = `${state.day}にちめ`;
       document.getElementById('hud-money').textContent = `${state.money}えん`;
       const shopInfo = SHOP_LEVELS.find(s => s.level === state.shopLevel) || SHOP_LEVELS[0];
-      document.getElementById('hud-shop-rank').textContent = `Lv.${shopInfo.level} ${shopInfo.name.split(' ')[1] || shopInfo.name}`;
+      document.getElementById('hud-shop-rank').textContent = `Lv.${shopInfo.level} ${shopInfo.name.split(' ')[1] || shopInfo.name}（たな${getMaxShelfCount()}）`;
 
       const custWrap = document.getElementById('hud-customers-wrap');
       const feverBadge = document.getElementById('hud-fever-badge');
@@ -4007,12 +4385,44 @@
     };
 
     function getCartCost() {
-      return PRODUCTS.reduce((sum, p) => sum + (state.buyCart[p.id] || 0) * p.buyPrice, 0);
+      return PRODUCTS.reduce((sum, p) => sum + (state.buyCart[p.id] || 0) * getEffectiveBuyPrice(p), 0);
     }
 
+    // 現在、商品棚にセットされている商品の合計在庫（開店時に販売可能な数）
     function getTotalStockAfterBuy() {
-      return PRODUCTS.reduce((sum, p) => sum + (state.stock[p.id] || 0) + (state.shelfStock[p.id] || 0) + (state.buyCart[p.id] || 0), 0);
+      const activeIds = getActiveShelfProducts();
+      return activeIds.reduce((sum, pid) => sum + (state.stock[pid] || 0) + (state.shelfStock[pid] || 0) + (state.buyCart[pid] || 0), 0);
     }
+
+    window.toggleProductOnShelf = function(productId) {
+      if (!state.unlockedProducts.includes(productId)) return;
+      const active = getActiveShelfProducts();
+      const maxShelves = getMaxShelfCount();
+      if (active.includes(productId)) {
+        if (active.length <= 1) {
+          showToast('たなには 1つ以上 おいておこう！');
+          return;
+        }
+        state.shelfProducts = active.filter(id => id !== productId);
+        // 棚から外した商品は奥の在庫に戻す
+        if ((state.shelfStock[productId] || 0) > 0) {
+          state.stock[productId] = (state.stock[productId] || 0) + state.shelfStock[productId];
+          state.shelfStock[productId] = 0;
+        }
+        SoundFX.click();
+      } else {
+        if (active.length >= maxShelves) {
+          showToast(`商品だなは いっぱい（最大${maxShelves}こ）！ ほかの商品を 外すか 店舗Lvを上げよう！`);
+          SoundFX.error();
+          return;
+        }
+        state.shelfProducts = [...active, productId];
+        SoundFX.restock();
+      }
+      rebuildShop3D();
+      saveGame();
+      renderPrepAll();
+    };
 
     function renderPrepAll() {
       const cartCost = getCartCost();
@@ -4033,10 +4443,35 @@
       const list = document.getElementById('tab-content-buy');
       list.innerHTML = '';
 
-      // 解放済みの商品を上に、未解放の商品を下に並べる
+      const maxShelves = getMaxShelfCount();
+      const activeShelves = getActiveShelfProducts();
+      const discountPct = Math.round(getWholesaleDiscountRate() * 100);
+      const brandBonus = getBrandPriceBonus();
+
+      // 商品棚の使用状況＆店舗ボーナスバー
+      const bonusBadges = [];
+      if (discountPct > 0) bonusBadges.push(`🏷️ しいれ${discountPct}%OFF`);
+      if (brandBonus > 0) bonusBadges.push(`✨ 売値+${brandBonus}えん`);
+      if (state.shopLevel >= 3) bonusBadges.push(`💖 1発おつりチップ`);
+      if (state.shopLevel >= 3) bonusBadges.push(`🧑‍🍳 アルバイト店員`);
+      if (state.shopLevel >= 4) bonusBadges.push(`👮 警備員＆🐕 番犬`);
+
+      const shelfBanner = document.createElement('div');
+      shelfBanner.className = 'bg-[#E0F2FE] border-2 border-[#0284C7] rounded-xl px-3 py-2 space-y-1 text-xs font-extrabold text-[#0369A1]';
+      shelfBanner.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <span>🗄️ 商品だな：${activeShelves.length} / ${maxShelves}こ 使用中</span>
+          <span class="text-[11px] font-bold text-[#0C4A6E]">店舗Lvアップで +1こ増加！</span>
+        </div>
+        ${bonusBadges.length > 0 ? `<div class="flex flex-wrap gap-1 pt-0.5">${bonusBadges.map(b => `<span class="bg-white/90 text-[#0C4A6E] border border-[#0284C7] rounded-md px-1.5 py-0.5 text-[10px]">${b}</span>`).join('')}</div>` : ''}
+      `;
+      list.appendChild(shelfBanner);
+
+      // 棚に置いている商品 → 解放済み（棚外）→ 未解放 の順に並べる
       const visibleProducts = PRODUCTS.filter(p => !p.secret || state.secretUnlocked);
       const sortedProducts = [
-        ...visibleProducts.filter(p => state.unlockedProducts.includes(p.id)),
+        ...visibleProducts.filter(p => activeShelves.includes(p.id)),
+        ...visibleProducts.filter(p => state.unlockedProducts.includes(p.id) && !activeShelves.includes(p.id)),
         ...visibleProducts.filter(p => !state.unlockedProducts.includes(p.id))
       ];
 
@@ -4059,31 +4494,63 @@
           return;
         }
 
-        const profit = p.sellPrice - p.buyPrice;
+        const isOnShelf = activeShelves.includes(p.id);
+        const effBuy = getEffectiveBuyPrice(p);
+        const effSell = getEffectiveSellPrice(p);
+        const profit = effSell - effBuy;
         const currentStock = (state.stock[p.id] || 0) + (state.shelfStock[p.id] || 0);
         const qty = state.buyCart[p.id] || 0;
-        const canAdd = remaining >= p.buyPrice;
+        const canAdd1 = remaining >= effBuy;
+        const canAdd5 = remaining >= effBuy * 5;
+        const canAdd10 = remaining >= effBuy * 10;
+
+        const buyPriceHtml = effBuy < p.buyPrice
+          ? `<span class="line-through text-[#94A3B8] mr-0.5">${p.buyPrice}</span><span class="text-[#DC2626]">${effBuy}えん</span>`
+          : `<span class="text-[#DC2626]">${effBuy}えん</span>`;
+        const sellPriceHtml = effSell > p.sellPrice
+          ? `<span class="text-[#2563EB]">${effSell}えん</span><span class="text-[10px] text-[#D97706] ml-0.5">(+${effSell - p.sellPrice})</span>`
+          : `<span class="text-[#2563EB]">${effSell}えん</span>`;
+
+        // 店舗レベルに応じた一括仕入れボタン（Lv.2で+5、Lv.3で+10を解放）
+        const bulkBtnsHtml = state.shopLevel >= 2 ? `
+          <div class="flex items-center gap-1">
+            <button onclick="changeBuyQty('${p.id}', 5)" ${!canAdd5 ? 'disabled' : ''} class="pixel-btn h-7 px-2 bg-[#FDE047] text-[#5C3A21] font-extrabold text-[11px] flex items-center justify-center">＋5</button>
+            ${state.shopLevel >= 3 ? `<button onclick="changeBuyQty('${p.id}', 10)" ${!canAdd10 ? 'disabled' : ''} class="pixel-btn h-7 px-2 bg-[#FB923C] text-white font-extrabold text-[11px] flex items-center justify-center">＋10</button>` : ''}
+          </div>
+        ` : '';
 
         const row = document.createElement('div');
-        row.className = 'flex items-center justify-between gap-2 bg-[#FFFDF5] border-2 border-[#D6B88D] rounded-2xl p-2 shadow-sm';
+        row.className = `flex items-center justify-between gap-2 border-2 rounded-2xl p-2 shadow-sm ${
+          isOnShelf ? 'bg-[#FFFDF5] border-[#16A34A]' : 'bg-[#F8FAFC] border-[#CBD5E1]'
+        }`;
         row.innerHTML = `
-          <div class="flex items-center gap-2">
-            <img src="${iconUrls[p.id]}" alt="${p.name}" class="w-11 h-11 sm:w-12 sm:h-12 pixel-art bg-[#FEF3C7] rounded-xl p-1 border-2 border-[#5C3A21]">
-            <div>
+          <div class="flex items-center gap-2 min-w-0">
+            <img src="${iconUrls[p.id]}" alt="${p.name}" class="w-11 h-11 sm:w-12 sm:h-12 pixel-art bg-[#FEF3C7] rounded-xl p-1 border-2 border-[#5C3A21] shrink-0">
+            <div class="min-w-0">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="text-sm sm:text-base font-extrabold text-[#5C3A21]">${p.name}</span>
                 ${currentStock > 0 ? `<span class="text-[10px] font-bold bg-[#DCFCE7] text-[#15803D] px-1.5 py-0.5 rounded border border-[#15803D]">ざいこ ${currentStock}</span>` : ''}
+                <button onclick="toggleProductOnShelf('${p.id}')" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded border-2 ${
+                  isOnShelf
+                    ? 'bg-[#4ADE80] border-[#15803D] text-[#14532D]'
+                    : 'bg-white border-[#64748B] text-[#475569]'
+                }">
+                  ${isOnShelf ? '✅ たなに陳列中' : '＋ たなに置く'}
+                </button>
               </div>
-              <div class="text-[11px] sm:text-xs font-bold text-[#78350F]">
-                しいれ <span class="text-[#DC2626]">${p.buyPrice}えん</span> → うりね <span class="text-[#2563EB]">${p.sellPrice}えん</span>
+              <div class="text-[11px] sm:text-xs font-bold text-[#78350F] mt-0.5">
+                しいれ ${buyPriceHtml} → うりね ${sellPriceHtml}
                 <span class="text-[#059669] font-extrabold ml-1">(+${profit}えん)</span>
               </div>
             </div>
           </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button onclick="changeBuyQty('${p.id}', -1)" ${qty <= 0 ? 'disabled' : ''} class="pixel-btn w-9 h-9 bg-[#FCA5A5] text-[#7F1D1D] font-extrabold text-lg flex items-center justify-center">−</button>
-            <span class="w-6 text-center text-base font-extrabold text-[#5C3A21]">${qty}</span>
-            <button onclick="changeBuyQty('${p.id}', 1)" ${!canAdd ? 'disabled' : ''} class="pixel-btn w-9 h-9 bg-[#86EFAC] text-[#14532D] font-extrabold text-lg flex items-center justify-center">＋</button>
+          <div class="flex flex-col items-end gap-1 shrink-0">
+            <div class="flex items-center gap-1.5">
+              <button onclick="changeBuyQty('${p.id}', -1)" ${qty <= 0 ? 'disabled' : ''} class="pixel-btn w-9 h-9 bg-[#FCA5A5] text-[#7F1D1D] font-extrabold text-lg flex items-center justify-center">−</button>
+              <span class="w-6 text-center text-base font-extrabold text-[#5C3A21]">${qty}</span>
+              <button onclick="changeBuyQty('${p.id}', 1)" ${!canAdd1 ? 'disabled' : ''} class="pixel-btn w-9 h-9 bg-[#86EFAC] text-[#14532D] font-extrabold text-lg flex items-center justify-center">＋</button>
+            </div>
+            ${bulkBtnsHtml}
           </div>
         `;
         list.appendChild(row);
@@ -4093,11 +4560,12 @@
     window.changeBuyQty = function(productId, delta) {
       const prod = PRODUCTS.find(p => p.id === productId);
       if (!prod) return;
+      const effBuy = getEffectiveBuyPrice(prod);
       const remaining = state.money - getCartCost();
-      if (delta > 0 && remaining < prod.buyPrice) return;
+      if (delta > 0 && remaining < effBuy * delta) return;
       if (delta < 0 && state.buyCart[productId] <= 0) return;
 
-      state.buyCart[productId] += delta;
+      state.buyCart[productId] = Math.max(0, state.buyCart[productId] + delta);
       SoundFX.click();
       renderPrepAll();
     };
@@ -4139,7 +4607,9 @@
       PRODUCTS.filter(p => p.unlockCost > 0 && (!p.secret || state.secretUnlocked)).forEach(p => {
         const unlocked = state.unlockedProducts.includes(p.id);
         const canUnlock = !unlocked && remaining >= p.unlockCost;
-        const profit = p.sellPrice - p.buyPrice;
+        const effBuy = getEffectiveBuyPrice(p);
+        const effSell = getEffectiveSellPrice(p);
+        const profit = effSell - effBuy;
 
         const card = document.createElement('div');
         card.className = `flex items-center justify-between gap-2 rounded-2xl p-2 mb-2 border-2 ${unlocked ? 'bg-[#ECFDF5] border-[#10B981]' : (p.secret ? 'bg-[#FAF5FF] border-[#A855F7]' : 'bg-[#FFFDF5] border-[#D6B88D]')}`;
@@ -4148,7 +4618,7 @@
             <img src="${iconUrls[p.id]}" class="w-10 h-10 pixel-art bg-[#FEF3C7] rounded-xl p-1 border-2 border-[#5C3A21]">
             <div>
               <div class="text-xs sm:text-sm font-extrabold ${p.secret ? 'text-[#7E22CE]' : 'text-[#5C3A21]'}">${p.secret ? '👑 ' : ''}${p.name}</div>
-              <div class="text-[11px] font-bold text-[#78350F]">しいれ ${p.buyPrice}えん / うりね ${p.sellPrice}えん (りえき +${profit}えん)</div>
+              <div class="text-[11px] font-bold text-[#78350F]">しいれ ${effBuy}えん / うりね ${effSell}えん (りえき +${profit}えん)</div>
             </div>
           </div>
           ${unlocked
@@ -4228,6 +4698,10 @@
 
       state.money -= prod.unlockCost;
       state.unlockedProducts.push(productId);
+      const active = getActiveShelfProducts();
+      if (active.length < getMaxShelfCount()) {
+        state.shelfProducts = [...active, productId];
+      }
       SoundFX.upgrade();
       rebuildShop3D();
       updateHUD();
@@ -4354,13 +4828,16 @@
       if (getTotalStockAfterBuy() <= 0) return;
 
       state.money -= totalCost;
+      const activeIds = getActiveShelfProducts();
       PRODUCTS.forEach(p => {
         state.stock[p.id] = (state.stock[p.id] || 0) + (state.buyCart[p.id] || 0);
-        const space = SHELF_MAX - (state.shelfStock[p.id] || 0);
-        const autoFill = Math.min(space, state.stock[p.id]);
-        if (autoFill > 0) {
-          state.stock[p.id] -= autoFill;
-          state.shelfStock[p.id] = (state.shelfStock[p.id] || 0) + autoFill;
+        if (activeIds.includes(p.id)) {
+          const space = SHELF_MAX - (state.shelfStock[p.id] || 0);
+          const autoFill = Math.min(space, state.stock[p.id]);
+          if (autoFill > 0) {
+            state.stock[p.id] -= autoFill;
+            state.shelfStock[p.id] = (state.shelfStock[p.id] || 0) + autoFill;
+          }
         }
       });
 
@@ -4398,6 +4875,7 @@
       mousePlannedTime = 2.0 + Math.random() * (estimatedDayDuration * 0.75);
       clearAllCustomers();
       resetClerkToHome();
+      resetHelpersToHome();
       spawnTimer = 0.4;
 
       document.getElementById('modal-buy').classList.add('hidden');
@@ -4492,7 +4970,11 @@
         SoundFX.success();
         const soldItems = state.currentOrder.items;
         const manekiBonus = (hasActiveDecor('maneki') ? 2 : 0) + (hasActiveDecor('trophy') ? 5 : 0);
-        const earned = state.currentOrder.price + manekiBonus;
+        // きれいな店舗（Lv.3以降）でおつりを1回でぴったり渡せると「ありがとうチップ」(+1〜5円)が発生
+        const tipBonus = (state.shopLevel >= 3 && !state.currentOrder.hadMistake)
+          ? (1 + Math.floor(Math.random() * 5))
+          : 0;
+        const earned = state.currentOrder.price + manekiBonus + tipBonus;
         state.money += earned;
         state.dayStats.sales += earned;
         state.dayStats.soldCount += soldItems.length;
@@ -4506,7 +4988,10 @@
         updateShelves3D();
         updateHUD();
         saveGame();
-        const bonusMsg = manekiBonus > 0 ? `（ざっかボーナス +${manekiBonus}えん！）` : '';
+        const extras = [];
+        if (tipBonus > 0) extras.push(`💖「すごいね！」チップ +${tipBonus}えん`);
+        if (manekiBonus > 0) extras.push(`ざっか +${manekiBonus}えん`);
+        const bonusMsg = extras.length > 0 ? `（${extras.join(' / ')}）` : '';
         showToast(`✨ せいかい！ ${soldItems.length}こ 売れて +${earned}えん！${bonusMsg}`);
 
         const frontCust = registerQueue[0];
@@ -4525,6 +5010,7 @@
         }
         updateShopStatusMessage();
       } else {
+        state.currentOrder.hadMistake = true;
         SoundFX.error();
         hintEl.classList.remove('hidden');
         if (givenChange > expectedChange) {
@@ -4547,6 +5033,7 @@
       document.getElementById('thief-alert-ui').classList.add('hidden');
       document.getElementById('mouse-alert-ui').classList.add('hidden');
       resetClerkToHome();
+      resetHelpersToHome();
       customers.forEach(c => {
         if (!c.finished) {
           startLeavingCustomer(c, false);
@@ -4640,6 +5127,7 @@
         state = createDefaultState();
         clearAllCustomers();
         resetClerkToHome();
+        resetHelpersToHome();
         rebuildShop3D();
         rebuildDecor3D();
       }
@@ -4719,6 +5207,7 @@
         state = createDefaultState();
         clearAllCustomers();
         resetClerkToHome();
+        resetHelpersToHome();
         rebuildShop3D();
         rebuildDecor3D();
         document.getElementById('modal-reset-confirm').classList.add('hidden');
