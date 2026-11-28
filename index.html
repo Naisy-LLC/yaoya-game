@@ -173,6 +173,14 @@
       height: 46px;
       font-size: 13px;
     }
+    .coin-1000 {
+      background: linear-gradient(135deg, #DBEAFE, #60A5FA);
+      color: #1E3A8A;
+      width: 58px;
+      height: 36px;
+      border-radius: 8px;
+      font-size: 13px;
+    }
 
     .no-scrollbar::-webkit-scrollbar {
       display: none;
@@ -195,6 +203,64 @@
       background-color: #FDE047 !important;
       color: #5C3A21 !important;
       transform: translateY(-2px);
+    }
+
+    @keyframes flashScreen {
+      0% { opacity: 0.85; }
+      100% { opacity: 0; }
+    }
+    .animate-flash {
+      animation: flashScreen 0.7s ease-out forwards;
+    }
+
+    @keyframes cutinZoom {
+      0% { transform: scale(0.35) rotate(-4deg); opacity: 0; }
+      55% { transform: scale(1.08) rotate(1.5deg); opacity: 1; }
+      75% { transform: scale(0.97) rotate(-0.5deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    .animate-cutin {
+      animation: cutinZoom 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes glowPulse {
+      0%, 100% { box-shadow: 0 0 18px rgba(250, 204, 21, 0.9), 0 8px 0 #5C3A21; }
+      50% { box-shadow: 0 0 36px rgba(244, 114, 182, 1), 0 8px 0 #5C3A21; }
+    }
+    .glow-pulse {
+      animation: glowPulse 0.9s ease-in-out infinite;
+    }
+
+    @keyframes confettiFall {
+      0% { transform: translateY(-10vh) rotate(0deg) scale(1); opacity: 1; }
+      85% { opacity: 1; }
+      100% { transform: translateY(105vh) rotate(720deg) scale(0.85); opacity: 0; }
+    }
+    .confetti-piece {
+      position: fixed;
+      top: -16px;
+      pointer-events: none;
+      z-index: 65;
+      border-radius: 3px;
+      animation: confettiFall linear forwards;
+    }
+
+    @keyframes raySpin {
+      0% { transform: translate(-50%, -50%) rotate(0deg); }
+      100% { transform: translate(-50%, -50%) rotate(360deg); }
+    }
+    .starburst-rays {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 160vmax;
+      height: 160vmax;
+      background: repeating-conic-gradient(
+        rgba(254, 240, 138, 0.28) 0deg 12deg,
+        transparent 12deg 24deg
+      );
+      pointer-events: none;
+      animation: raySpin 14s linear infinite;
     }
   </style>
 </head>
@@ -224,13 +290,16 @@
         <span class="text-3xl animate-bounce" style="animation-delay: 0.3s;">🍎</span>
         <span class="text-3xl animate-bounce" style="animation-delay: 0.45s;">🍈</span>
       </div>
-      <div class="space-y-2.5 pt-1">
-        <button id="btn-title-continue" class="pixel-btn hidden w-full bg-[#4ADE80] hover:bg-[#22C55E] text-[#14532D] font-extrabold py-3.5 text-lg">
-          ▶️ つづきから あそぶ
+      <div id="title-save-slots" class="space-y-2.5 pt-1 text-left">
+        <!-- JSでセーブ1・セーブ2のスロットカードを描画 -->
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-open-records-title" type="button" class="pixel-btn flex-1 bg-gradient-to-r from-[#FEF08A] via-[#FDE047] to-[#FDBA74] text-[#5C3A21] font-extrabold py-2 text-xs sm:text-sm">
+          🏆 きろくこ（100まんえん タイムアタック）
         </button>
-        <button id="btn-title-new" class="pixel-btn w-full bg-[#FDE047] hover:bg-[#FACC15] text-[#5C3A21] font-extrabold py-3.5 text-lg">
-          🌱 さいしょから はじめる
-        </button>
+      </div>
+      <div class="bg-gradient-to-r from-[#FEF9C3] via-[#FCE7F3] to-[#E0F2FE] border-2 border-[#D97706] rounded-xl px-3 py-1.5 text-xs sm:text-sm font-extrabold text-[#92400E] shadow-sm">
+        🏁 最終ゴール：100まんえん！ 何日で達成できるか挑戦しよう！
       </div>
     </div>
   </div>
@@ -238,6 +307,10 @@
   <!-- 上部HUD -->
   <header class="fixed top-2 left-2 right-2 z-30 flex items-start justify-between pointer-events-none gap-2">
     <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto flex-wrap">
+      <div class="pixel-panel px-2 py-1 flex items-center gap-1 bg-[#F3E8FF] whitespace-nowrap shrink-0" title="いま あそんでいる セーブ">
+        <span class="text-sm">📁</span>
+        <span id="hud-slot" class="text-xs sm:text-sm font-extrabold text-[#6B21A8] whitespace-nowrap">1</span>
+      </div>
       <div class="pixel-panel px-2.5 py-1 flex items-center gap-1 bg-[#FFF7D6] whitespace-nowrap shrink-0">
         <span class="text-base">☀️</span>
         <span id="hud-day" class="text-sm sm:text-base font-extrabold text-[#5C3A21] whitespace-nowrap">1にちめ</span>
@@ -313,6 +386,33 @@
       </button>
     </div>
   </div>
+  <!-- おじゃまギミック専用サポートUI（カラス・ネコ・落ち葉・ライバル・怪盗・UFO共用で軽量化） -->
+  <div id="gimmick-alert-ui" class="fixed bottom-40 sm:bottom-24 left-1/2 -translate-x-1/2 z-30 hidden w-[88%] max-w-[280px] pointer-events-auto">
+    <div id="gimmick-alert-panel" class="pixel-panel bg-[#FFF7ED]/95 border-4 border-[#C2410C] px-2.5 py-2 text-center space-y-1 animate-pop">
+      <div id="gimmick-alert-title" class="text-xs font-extrabold text-[#9A3412] leading-tight">
+        🐦 くいしんぼうカラス！
+      </div>
+      <div class="w-full bg-white h-2 rounded-full border border-[#5C3A21] overflow-hidden">
+        <div id="gimmick-hp-bar" class="bg-[#F97316] h-full transition-all duration-100" style="width: 100%;"></div>
+      </div>
+      <button id="btn-hit-gimmick" class="pixel-btn w-full bg-[#F97316] hover:bg-[#EA580C] text-white font-extrabold py-1.5 text-xs">
+        👆 タップで たいしょ！
+      </button>
+    </div>
+  </div>
+
+  <!-- ブレーカー落ち（停電）オーバーレイ -->
+  <div id="blackout-overlay" class="fixed inset-0 z-[35] hidden items-center justify-center bg-[#0F172A]/75 backdrop-blur-[1px] p-4">
+    <div class="pixel-panel bg-[#1E293B] border-4 border-[#FACC15] px-5 py-4 text-center max-w-xs w-full space-y-2.5 animate-pop">
+      <div class="text-3xl animate-pulse">⚡</div>
+      <div class="text-base sm:text-lg font-extrabold text-[#FEF08A]">ブレーカーが おちた！</div>
+      <p class="text-xs font-bold text-[#E2E8F0]">おみせが くらくて レジが つかえないよ！</p>
+      <button id="btn-fix-blackout" class="pixel-btn w-full bg-[#FACC15] hover:bg-[#EAB308] text-[#422006] font-extrabold py-3 text-base">
+        💡 でんきをつける！（あと<span id="blackout-taps-left">3</span>）
+      </button>
+    </div>
+  </div>
+
 
   <!-- トースト通知（レジ吹き出しの下に配置して重なりを防止） -->
   <div id="toast-msg" class="fixed top-40 sm:top-28 left-1/2 -translate-x-1/2 z-50 hidden pointer-events-none max-w-[92vw]">
@@ -328,6 +428,57 @@
       <p class="text-sm sm:text-base font-extrabold text-[#5C3A21] mt-1">さいこうランク「みんなの フレッシュスーパー」になったよ！</p>
     </div>
   </div>
+  <!-- 画面フラッシュ演出＆紙吹雪コンテナ -->
+  <div id="screen-flash" class="fixed inset-0 z-[60] hidden pointer-events-none bg-white"></div>
+  <div id="confetti-container" class="fixed inset-0 z-[65] pointer-events-none overflow-hidden"></div>
+
+  <!-- 特殊キャラ登場 派手カットイン通知 -->
+  <div id="special-char-banner" class="fixed inset-0 z-[58] hidden items-center justify-center pointer-events-none px-4">
+    <div id="special-char-rays" class="starburst-rays"></div>
+    <div id="special-char-card" class="relative pixel-panel glow-pulse animate-cutin px-5 py-4 text-center max-w-md w-full border-4 border-[#9A3412] bg-gradient-to-br from-[#FEF08A] via-[#FFFDF5] to-[#FDBA74]">
+      <div id="special-char-badge" class="inline-block bg-[#DC2626] text-white text-xs sm:text-sm font-extrabold px-3 py-0.5 rounded-full border-2 border-[#5C3A21] mb-1.5 tracking-wider">
+        🌟 とくしゅキャラ とうじょう！ 🌟
+      </div>
+      <div id="special-char-icon" class="text-4xl sm:text-5xl leading-none my-1 animate-bounce">🌱</div>
+      <div id="special-char-title" class="text-2xl sm:text-3xl font-extrabold text-[#5C3A21] drop-shadow-[0_2px_0_#FFFFFF]">
+        もやしもういややし
+      </div>
+      <p id="special-char-desc" class="text-xs sm:text-sm font-extrabold text-[#9A3412] mt-1.5 bg-white/85 rounded-xl px-3 py-1.5 border-2 border-[#5C3A21]">
+        たな＆おくの もやしを ぜんぶ 買いにきたぞ！
+      </p>
+    </div>
+  </div>
+
+  <!-- シークレット解放（10,000円 / 50,000円 / 200,000円達成）超豪華お祝いオーバーレイ -->
+  <div id="secret-unlock-overlay" class="fixed inset-0 z-[62] hidden items-center justify-center bg-black/55 backdrop-blur-[2px] p-4">
+    <div class="starburst-rays"></div>
+    <div id="secret-unlock-card" class="relative pixel-panel glow-pulse animate-cutin max-w-md w-full p-5 sm:p-6 text-center space-y-3 border-4 border-[#FACC15] bg-gradient-to-b from-[#FAF5FF] via-[#FFFDF5] to-[#FEF08A]">
+      <div id="secret-unlock-badge" class="inline-block bg-gradient-to-r from-[#7E22CE] via-[#DB2777] to-[#EA580C] text-white text-xs sm:text-sm font-extrabold px-4 py-1 rounded-full border-2 border-[#5C3A21] shadow">
+        👑 SECRET UNLOCKED! 👑
+      </div>
+      <div id="secret-unlock-icons" class="flex justify-center gap-2 text-3xl sm:text-4xl py-1">
+        <span class="animate-bounce" style="animation-delay:0s;">👑</span>
+        <span class="animate-bounce" style="animation-delay:0.12s;">✨</span>
+        <span class="animate-bounce" style="animation-delay:0.24s;">🍈</span>
+        <span class="animate-bounce" style="animation-delay:0.36s;">🍎</span>
+      </div>
+      <h2 id="secret-unlock-title" class="text-2xl sm:text-3xl font-extrabold text-[#7E22CE] leading-tight">
+        シークレット かいほう！！
+      </h2>
+      <p id="secret-unlock-sub" class="text-xs sm:text-sm font-extrabold text-[#5C3A21]">
+        ちょきん <span class="text-[#D97706] text-base">10000えん</span> たっせい おめでとう！
+      </p>
+      <div id="secret-unlock-list" class="bg-white/90 border-2 border-[#A855F7] rounded-2xl p-3 text-left text-xs sm:text-sm font-extrabold text-[#581C87] space-y-1.5">
+        <div>🏰 Lv.5「ロイヤル ゴールデンパレス」かいほう！</div>
+        <div>💎 ひみつの高級品 5しゅるい が ショップに出現！</div>
+        <div>🎩 ちょうお金もちVIP が お店にくるようになるよ！</div>
+      </div>
+      <button id="btn-close-secret-overlay" class="pixel-btn w-full bg-gradient-to-r from-[#FACC15] to-[#FB923C] text-[#5C3A21] font-extrabold py-3 text-base sm:text-lg">
+        🎉 やったー！ つづける！
+      </button>
+    </div>
+  </div>
+
 
   <!-- もようがえモード専用バー -->
   <div id="decor-bar" class="fixed bottom-14 sm:bottom-3 left-1/2 -translate-x-1/2 z-30 hidden w-[96%] max-w-xl">
@@ -399,6 +550,9 @@
           <button id="btn-preview-shop" class="pixel-btn bg-[#BAE6FD] hover:bg-[#7DD3FC] text-[#0369A1] text-[10px] sm:text-xs font-extrabold px-2 py-1.5" title="おみせを見る">
             🏪 おみせ
           </button>
+          <button id="btn-open-records-prep" class="pixel-btn bg-[#FEF08A] hover:bg-[#FDE047] text-[#78350F] text-[10px] sm:text-xs font-extrabold px-2 py-1.5" title="きろくこを見る">
+            🏆 きろく
+          </button>
           <button id="btn-to-title" class="pixel-btn bg-[#FDE68A] hover:bg-[#FCD34D] text-[#78350F] text-[10px] sm:text-xs font-extrabold px-2 py-1.5" title="タイトルへもどる">
             🏠 タイトル
           </button>
@@ -429,9 +583,14 @@
           <span>しいれ：<span id="buy-total-cost" class="text-[#DC2626] text-base">0えん</span></span>
           <span class="text-[#047857]">（ざいこ合計 <span id="buy-total-stock">0</span>こ）</span>
         </div>
-        <button id="btn-start-day" class="pixel-btn w-full sm:w-auto bg-[#4ADE80] hover:bg-[#22C55E] text-[#14532D] font-extrabold px-5 py-2.5 text-sm sm:text-base">
-          🏪 おみせを ひらく！
-        </button>
+        <div class="flex items-center gap-2 w-full sm:w-auto">
+          <button id="btn-toggle-force-fever" class="pixel-btn hidden bg-[#FEF08A] text-[#9A3412] font-extrabold px-3 py-2.5 text-xs sm:text-sm shrink-0">
+            🔥 フィーバーOFF
+          </button>
+          <button id="btn-start-day" class="pixel-btn flex-1 sm:flex-none bg-[#4ADE80] hover:bg-[#22C55E] text-[#14532D] font-extrabold px-5 py-2.5 text-sm sm:text-base">
+            🏪 おみせを ひらく！
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -481,8 +640,8 @@
 
         <div id="reg-hint" class="hidden rounded-xl border-2 border-[#EA580C] bg-[#FFEDD5] px-3 py-1.5 text-center font-extrabold text-xs sm:text-sm text-[#C2410C]"></div>
 
-        <!-- 6種類の硬貨ボタン（スマホ縦画面は3列×2段、タブレット以上は6列×1段で押しやすく配置） -->
-        <div class="bg-[#F8FAFC] border-2 border-[#5C3A21] rounded-2xl p-1.5 sm:p-2">
+        <!-- 硬貨＆1000円札ボタン -->
+        <div class="bg-[#F8FAFC] border-2 border-[#5C3A21] rounded-2xl p-1.5 sm:p-2 space-y-1.5">
           <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
             <button type="button" onclick="addTrayCoin(1)" class="pixel-btn coin-btn bg-white hover:bg-[#F1F5F9] py-1.5 flex flex-col items-center justify-center gap-0.5">
               <div class="coin-visual coin-1">1</div>
@@ -509,6 +668,10 @@
               <span class="text-[10px] font-extrabold text-[#78350F]">500えん</span>
             </button>
           </div>
+          <button id="btn-coin-1000" type="button" onclick="addTrayCoin(1000)" class="pixel-btn hidden w-full bg-[#EFF6FF] hover:bg-[#DBEAFE] py-1.5 flex items-center justify-center gap-2">
+            <div class="coin-visual coin-1000">1000</div>
+            <span class="text-xs font-extrabold text-[#1E3A8A]">💴 1000えんさつ を のせる</span>
+          </button>
         </div>
       </div>
 
@@ -579,14 +742,82 @@
     </div>
   </div>
 
-  <!-- リセット確認ダイアログ -->
-  <div id="modal-reset-confirm" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4">
-    <div class="pixel-panel w-full max-w-sm p-5 text-center space-y-4 animate-pop">
-      <h3 class="text-lg font-extrabold text-[#5C3A21]">データを リセットする？</h3>
-      <p class="text-xs sm:text-sm font-bold text-[#78350F]">1にちめ・50えん から さいしょから あそびなおします。</p>
-      <div class="flex gap-3">
-        <button id="btn-cancel-reset" class="pixel-btn flex-1 bg-[#E2E8F0] py-2.5 font-extrabold text-sm text-[#334155]">やめる</button>
-        <button id="btn-do-reset" class="pixel-btn flex-1 bg-[#EF4444] py-2.5 font-extrabold text-sm text-white">リセットする</button>
+
+  <!-- 最終ゴール（100万円達成）超ド派手グランドクリア演出オーバーレイ -->
+  <div id="goal-clear-overlay" class="fixed inset-0 z-[72] hidden items-center justify-center bg-black/70 backdrop-blur-[3px] p-4">
+    <div class="starburst-rays"></div>
+    <div class="relative pixel-panel glow-pulse animate-cutin max-w-md w-full p-5 sm:p-6 text-center space-y-3 border-4 border-[#FACC15] bg-gradient-to-b from-[#FEF9C3] via-[#FFFDF5] to-[#FBCFE8]">
+      <div class="inline-block bg-gradient-to-r from-[#DC2626] via-[#F59E0B] to-[#7E22CE] text-white text-xs sm:text-sm font-extrabold px-4 py-1 rounded-full border-2 border-[#5C3A21] shadow">
+        🏆 GRAND CLEAR!! 1,000,000えん たっせい!! 🏆
+      </div>
+      <div class="flex justify-center gap-2 text-3xl sm:text-4xl py-1">
+        <span class="animate-bounce" style="animation-delay:0s;">🎉</span>
+        <span class="animate-bounce" style="animation-delay:0.1s;">🏆</span>
+        <span class="animate-bounce" style="animation-delay:0.2s;">👑</span>
+        <span class="animate-bounce" style="animation-delay:0.3s;">💰</span>
+        <span class="animate-bounce" style="animation-delay:0.4s;">🎊</span>
+      </div>
+      <h2 class="text-2xl sm:text-3xl font-extrabold text-[#B45309] leading-tight drop-shadow-[0_2px_0_#FFFFFF]">
+        100まんえん ゴール！！
+      </h2>
+      <div id="goal-new-record-badge" class="hidden inline-block bg-[#EF4444] text-white text-xs sm:text-sm font-extrabold px-3 py-1 rounded-full border-2 border-[#5C3A21] animate-pulse">
+        🔥 NEW RECORD!! さいそく きろく こうしん！ 🔥
+      </div>
+      <div class="bg-white/95 border-3 border-[#D97706] rounded-2xl p-3.5 space-y-1.5 shadow-inner">
+        <div class="text-xs font-extrabold text-[#78350F]">⏱️ タイムアタック きろく</div>
+        <div id="goal-clear-days" class="text-3xl sm:text-4xl font-extrabold text-[#DC2626]">15にち で ゴール！</div>
+        <div id="goal-clear-meta" class="text-xs font-extrabold text-[#5C3A21]">プレイ時間：12ふん34びょう ／ セーブ 1</div>
+      </div>
+      <p class="text-xs font-extrabold text-[#047857]">
+        ✨ 「🏆 きろくこ」に ほぞん されたよ！ ✨
+      </p>
+      <div class="flex gap-2 pt-1">
+        <button id="btn-goal-view-records" class="pixel-btn flex-1 bg-[#FDE047] hover:bg-[#FACC15] text-[#5C3A21] font-extrabold py-3 text-sm">
+          🏆 きろくこを見る
+        </button>
+        <button id="btn-close-goal-overlay" class="pixel-btn flex-1 bg-gradient-to-r from-[#4ADE80] to-[#22C55E] text-[#14532D] font-extrabold py-3 text-sm">
+          🎉 つづけてあそぶ！
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 記録庫（タイムアタック・殿堂入り記録一覧）モーダル -->
+  <div id="modal-records" class="fixed inset-0 z-[75] hidden items-center justify-center bg-black/60 backdrop-blur-[2px] p-3">
+    <div class="pixel-panel w-full max-w-md max-h-[88dvh] flex flex-col overflow-hidden animate-pop">
+      <div class="bg-gradient-to-r from-[#FACC15] via-[#FDE047] to-[#FB923C] border-b-4 border-[#5C3A21] px-4 py-3 flex items-center justify-between">
+        <div>
+          <h2 class="text-lg sm:text-xl font-extrabold text-[#5C3A21]">🏆 100まんえん きろくこ</h2>
+          <p class="text-[11px] font-bold text-[#78350F]">タイムアタック さいそく ランキング</p>
+        </div>
+        <button id="btn-close-records" class="pixel-btn bg-[#FFFDF5] text-[#5C3A21] text-xs font-extrabold px-3 py-1.5">
+          とじる
+        </button>
+      </div>
+      <div id="records-best-banner" class="bg-[#FEF9C3] border-b-2 border-[#D6B88D] px-4 py-2.5 text-center">
+        <!-- ベスト記録サマリー -->
+      </div>
+      <div id="records-list" class="p-3 overflow-y-auto no-scrollbar space-y-2 flex-1 bg-[#FFFDF5]">
+        <!-- 歴代クリア記録一覧 -->
+      </div>
+      <div class="bg-[#FEF3C7] border-t-4 border-[#5C3A21] px-4 py-2 text-center text-[11px] font-bold text-[#78350F]">
+        💡 セーブを リセットしても「きろくこ」の 記録は ずっと残るよ！
+      </div>
+    </div>
+  </div>
+
+  <!-- リセット確認ダイアログ（誤操作防止の2段階確認・最前面表示） -->
+  <div id="modal-reset-confirm" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/60 backdrop-blur-[2px] p-4">
+    <div class="pixel-panel w-full max-w-sm p-5 text-center space-y-3.5 animate-pop border-4 border-[#DC2626]">
+      <div class="inline-block bg-[#FEE2E2] text-[#B91C1C] border-2 border-[#DC2626] rounded-full px-3 py-0.5 text-xs font-extrabold">
+        ⚠️ かくにん（もどせないよ！）
+      </div>
+      <h3 id="reset-confirm-title" class="text-lg font-extrabold text-[#5C3A21]">データを リセットする？</h3>
+      <div id="reset-confirm-summary" class="hidden bg-[#FEF3C7] border-2 border-[#D97706] rounded-xl px-3 py-2 text-xs font-extrabold text-[#78350F]"></div>
+      <p id="reset-confirm-desc" class="text-xs sm:text-sm font-bold text-[#78350F]">1にちめ・50えん から さいしょから あそびなおします。</p>
+      <div class="flex gap-3 pt-1">
+        <button id="btn-cancel-reset" class="pixel-btn flex-1 bg-[#E2E8F0] hover:bg-[#CBD5E1] py-2.5 font-extrabold text-sm text-[#334155]">やめる</button>
+        <button id="btn-do-reset" class="pixel-btn flex-1 bg-[#F97316] hover:bg-[#EA580C] py-2.5 font-extrabold text-sm text-white">リセットする</button>
       </div>
     </div>
   </div>
@@ -784,6 +1015,30 @@
           this.playTone(n, idx === notes.length - 1 ? 0.35 : 0.08, 'square', 0.09, idx * 0.075);
         });
       },
+      specialAppear() {
+        const notes = [587.33, 739.99, 880.0, 1174.66, 880.0, 1174.66, 1479.98];
+        notes.forEach((n, idx) => {
+          this.playTone(n, idx === notes.length - 1 ? 0.38 : 0.09, 'square', 0.1, idx * 0.075);
+        });
+      },
+      secretUnlock() {
+        const notes = [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5, 1318.5, 1567.98, 2093.0];
+        notes.forEach((n, idx) => {
+          this.playTone(n, idx === notes.length - 1 ? 0.55 : 0.11, 'square', 0.11, idx * 0.095);
+        });
+      },
+      grandClear() {
+        const fanfare = [
+          523.25, 659.25, 783.99, 1046.5,
+          783.99, 1046.5, 1318.5, 1567.98,
+          1318.5, 1567.98, 2093.0, 2093.0
+        ];
+        fanfare.forEach((n, idx) => {
+          const isLast = idx >= fanfare.length - 2;
+          this.playTone(n, isLast ? 0.55 : 0.11, 'square', 0.12, idx * 0.09);
+          this.playTone(n * 0.5, isLast ? 0.6 : 0.12, 'triangle', 0.1, idx * 0.09);
+        });
+      },
       success() {
         this.playTone(523.25, 0.09, 'square', 0.08, 0);
         this.playTone(659.25, 0.09, 'square', 0.08, 0.09);
@@ -839,25 +1094,45 @@
       { id: 'grape',       name: 'ぶどう',       buyPrice: 26, sellPrice: 41, unlockCost: 110 },
       { id: 'strawberry',  name: 'いちご',       buyPrice: 28, sellPrice: 43, unlockCost: 120 },
       { id: 'melon',       name: 'メロン',       buyPrice: 30, sellPrice: 48, unlockCost: 150 },
-      // シークレット高級商品5種類（10,000円達成後に解放出現）
-      { id: 'matsutake',   name: 'まつたけ',       buyPrice: 60,  sellPrice: 100, unlockCost: 500,  secret: true },
-      { id: 'crown_melon', name: 'クラウンメロン', buyPrice: 90,  sellPrice: 150, unlockCost: 800,  secret: true },
-      { id: 'white_ichigo',name: 'しろいいちご',   buyPrice: 120, sellPrice: 200, unlockCost: 1200, secret: true },
-      { id: 'mango',       name: 'たいようマンゴー', buyPrice: 150, sellPrice: 250, unlockCost: 1600, secret: true },
-      { id: 'gold_apple',  name: 'おうごんりんご', buyPrice: 200, sellPrice: 350, unlockCost: 2500, secret: true }
+      // シークレット第1弾（10,000円達成後に解放出現）
+      { id: 'matsutake',      name: 'まつたけ',         buyPrice: 60,   sellPrice: 100,  unlockCost: 500,   secret: true, secretTier: 1 },
+      { id: 'crown_melon',    name: 'クラウンメロン',   buyPrice: 90,   sellPrice: 150,  unlockCost: 800,   secret: true, secretTier: 1 },
+      { id: 'white_ichigo',   name: 'しろいいちご',     buyPrice: 120,  sellPrice: 200,  unlockCost: 1200,  secret: true, secretTier: 1 },
+      { id: 'mango',          name: 'たいようマンゴー', buyPrice: 150,  sellPrice: 250,  unlockCost: 1600,  secret: true, secretTier: 1 },
+      { id: 'gold_apple',     name: 'おうごんりんご',   buyPrice: 200,  sellPrice: 350,  unlockCost: 2500,  secret: true, secretTier: 1 },
+      // シークレット第2弾（50,000円達成後に解放：伝説のフルーツ）
+      { id: 'rainbow_suika',  name: 'レインボーすいか', buyPrice: 300,  sellPrice: 550,  unlockCost: 4000,  secret: true, secretTier: 2 },
+      { id: 'crystal_grape',  name: 'クリスタルぶどう', buyPrice: 400,  sellPrice: 700,  unlockCost: 5500,  secret: true, secretTier: 2 },
+      { id: 'legend_peach',   name: 'でんせつのピーチ', buyPrice: 500,  sellPrice: 900,  unlockCost: 7500,  secret: true, secretTier: 2 },
+      // シークレット第3弾（200,000円達成後に解放：うちゅう＆神話級）
+      { id: 'stardust_melon', name: 'ほしくずメロン',   buyPrice: 800,  sellPrice: 1500, unlockCost: 15000, secret: true, secretTier: 3 },
+      { id: 'space_banana',   name: 'うちゅうバナナ',   buyPrice: 1000, sellPrice: 1900, unlockCost: 22000, secret: true, secretTier: 3 },
+      { id: 'god_cabbage',    name: '神の黄金キャベツ', buyPrice: 1500, sellPrice: 3000, unlockCost: 35000, secret: true, secretTier: 3 }
     ];
 
-    // 大量仕入れ割引（卸売パワー）：Lv.3で10%OFF、Lv.4で15%OFF、Lv.5で20%OFF
+    function isSecretTierUnlocked(tier) {
+      if (!tier) return true;
+      if (tier === 1) return !!state.secretUnlocked;
+      if (tier === 2) return !!state.secret2Unlocked;
+      if (tier === 3) return !!state.secret3Unlocked;
+      return false;
+    }
+
+    // 大量仕入れ割引（卸売パワー）：Lv.3:10% / Lv.4:15% / Lv.5:20% / Lv.6:25% / Lv.7:30%
     function getWholesaleDiscountRate(lv = state.shopLevel) {
-      if (lv >= 5) return 0.20;
+      if (lv >= 7) return 0.30;
+      if (lv === 6) return 0.25;
+      if (lv === 5) return 0.20;
       if (lv === 4) return 0.15;
       if (lv === 3) return 0.10;
       return 0;
     }
 
-    // お店ブランド力ボーナス（売値アップ）：Lv.4で全品+2円、Lv.5で+5円
+    // お店ブランド力ボーナス（売値アップ）：Lv.4:+2 / Lv.5:+5 / Lv.6:+10 / Lv.7:+20
     function getBrandPriceBonus(lv = state.shopLevel) {
-      if (lv >= 5) return 5;
+      if (lv >= 7) return 20;
+      if (lv === 6) return 10;
+      if (lv === 5) return 5;
       if (lv === 4) return 2;
       return 0;
     }
@@ -883,8 +1158,94 @@
       { level: 2, name: 'しましまテントの やおやさん', cost: 100,  desc: '「＋5しいれ」解放！ おみせが ひろくなって おきゃくさん 6〜8にん！' },
       { level: 3, name: 'おしゃれな マルシェショップ', cost: 250,  desc: '「＋10しいれ」＆アルバイト店員！ しいれ10%OFF＆ありがとうチップ発生！' },
       { level: 4, name: 'みんなの フレッシュスーパー', cost: 500,  desc: '警備員・番犬が お店をまもる！ しいれ15%OFF＆ぜんぴん売値+2えん！' },
-      { level: 5, name: 'ロイヤル ゴールデンパレス',   cost: 3000, desc: '👑 ひみつの 超豪華デパート！ しいれ20%OFF＆売値+5えん！ 最大30こ まとめがい！', secret: true }
+      { level: 5, name: 'ロイヤル ゴールデンパレス',   cost: 3000,  desc: '👑 ひみつの 超豪華デパート！ しいれ20%OFF＆売値+5えん！ 最大30こ まとめがい！', secret: true, secretTier: 1 },
+      { level: 6, name: 'にじいろ ヤサイキャッスル',   cost: 12000, desc: '🌈 伝説のお城！ しいれ25%OFF＆売値+10えん＆アルバイト2人体制！', secret: true, secretTier: 2 },
+      { level: 7, name: 'ぎんが フレッシュステーション', cost: 50000, desc: '🚀 宇宙デパート！ しいれ30%OFF＆売値+20えん＆スーパーロボット店員登場！', secret: true, secretTier: 3 }
     ];
+    const MANIAS = [
+      {
+        id: 'moyashi_mania',
+        productId: 'moyashi',
+        minLevel: 1,
+        name: 'もやしもういややし',
+        icon: '🌱',
+        bubbleText: 'もやし!!',
+        bubbleBg: '#FEF9C3',
+        bubbleBorder: '#15803D',
+        bubbleColor: '#15803D',
+        palette: { shirt: 0xFEF08A, hair: 0x78350F, pants: 0x15803D },
+        headbandColor: '#16A34A'
+      },
+      {
+        id: 'tamanegi_mania',
+        productId: 'tamanegi',
+        minLevel: 2,
+        name: 'またねぎか。',
+        icon: '🧅',
+        bubbleText: 'ねぎか。',
+        bubbleBg: '#FEF3C7',
+        bubbleBorder: '#B45309',
+        bubbleColor: '#B45309',
+        palette: { shirt: 0xFDBA74, hair: 0x92400E, pants: 0x78350F },
+        headbandColor: '#D97706'
+      },
+      {
+        id: 'nasu_mania',
+        productId: 'nasu',
+        minLevel: 3,
+        name: 'オレはぶどうだ！',
+        icon: '🍆',
+        bubbleText: 'ぶどうだ!',
+        bubbleBg: '#F3E8FF',
+        bubbleBorder: '#6B21A8',
+        bubbleColor: '#6B21A8',
+        palette: { shirt: 0xA855F7, hair: 0x3B0764, pants: 0x1E1B4B },
+        headbandColor: '#7E22CE'
+      },
+      {
+        id: 'kabocha_mania',
+        productId: 'kabocha',
+        minLevel: 4,
+        name: 'ぼっちゃん',
+        icon: '🎃',
+        bubbleText: 'かぼちゃ!',
+        bubbleBg: '#FFEDD5',
+        bubbleBorder: '#C2410C',
+        bubbleColor: '#C2410C',
+        palette: { shirt: 0xFB923C, hair: 0x15803D, pants: 0x14532D },
+        headbandColor: '#EA580C'
+      },
+      {
+        id: 'kinoko_mania',
+        productId: 'matsutake',
+        minLevel: 5,
+        secretTier: 2,
+        name: 'きのこ博士',
+        icon: '🍄',
+        bubbleText: 'まつたけ!',
+        bubbleBg: '#FEF3C7',
+        bubbleBorder: '#78350F',
+        bubbleColor: '#78350F',
+        palette: { shirt: 0xFFFFFF, hair: 0x94A3B8, pants: 0x78350F },
+        headbandColor: '#92400E'
+      },
+      {
+        id: 'melon_alien',
+        productId: 'crown_melon',
+        minLevel: 5,
+        secretTier: 2,
+        name: 'メロン星人',
+        icon: '🍈',
+        bubbleText: 'メロン!!',
+        bubbleBg: '#DCFCE7',
+        bubbleBorder: '#15803D',
+        bubbleColor: '#15803D',
+        palette: { shirt: 0x4ADE80, hair: 0x15803D, pants: 0x14532D },
+        headbandColor: '#22C55E'
+      }
+    ];
+    const MANIA_DAILY_SPAWN_RATE = 0.20;
+
 
     const DECORS = [
       { id: 'signboard', name: 'てがき かんばん',           cost: 15, desc: '「しんせん！」と かいた 木のかんばん',       effectText: '👥 おきゃくさんが 1にち +1にん 増える！' },
@@ -900,34 +1261,132 @@
       { id: 'cart',      name: 'もくせい 荷車ワゴン',       cost: 60, desc: 'やさいを たくさん はこべる 可愛いワゴン',   effectText: '📦 あさの開店時、たなに まんたん自動補充！' },
       { id: 'fountain',  name: 'ちいさな ふんすい',         cost: 75, desc: 'おみずが キラキラ はねる ガーデン噴水',     effectText: '👑 おかねもちの 来店確率が アップする！' },
       { id: 'clock',     name: 'アンティーク とけい塔',     cost: 90, desc: 'おみせの シンボルになる 大きな時計',         effectText: '⚡ おきゃくさんの 歩くスピードが アップ！' },
-      { id: 'trophy',    name: 'おうごんの ヤサイトロフィー', cost: 120, desc: 'いちばんの 八百屋さんの チャンピオン杯',   effectText: '✨ おかいけい ごとに ボーナス +5えん！' }
+      { id: 'trophy',        name: 'おうごんの ヤサイトロフィー', cost: 120,  desc: 'いちばんの 八百屋さんの チャンピオン杯',     effectText: '✨ おかいけい ごとに ボーナス +5えん！' },
+      // おじゃまギミック対策＆マニア系雑貨
+      { id: 'scarecrow',     name: 'にこにこ かかし',             cost: 80,   desc: '畑をまもる かわいい 案山子',                 effectText: '🐦 カラスが 1かいタップで すぐ逃げる！' },
+      { id: 'cat_tower',     name: 'ふわふわ キャットタワー',     cost: 100,  desc: 'ネコが 大すきな おひるねタワー',             effectText: '🐱 お昼寝ネコが 1かいなでなでで解決＆渋滞軽減！' },
+      { id: 'robot_vac',     name: 'ロボットそうじき',            cost: 150,  desc: 'じどうで おそうじしてくれる まるいロボ',     effectText: '🍃 突風の落ち葉を 2まい 自動でおそうじ！' },
+      { id: 'solar_panel',   name: 'ソーラー発電パネル',          cost: 200,  desc: '太陽の光で でんきをつくる エコパネル',       effectText: '⚡ ブレーカー落ちが 1かいタップで 即復旧！' },
+      { id: 'speaker',       name: 'おみせの スピーカー',         cost: 250,  desc: 'げんきな声をとどける パワフルスピーカー',   effectText: '📢 ライバル店のよびこみを 3かいタップで撃退！' },
+      { id: 'mania_flag',    name: 'マニアのぼり旗',              cost: 300,  desc: 'めずらしい おきゃくさんを呼ぶ 特製のぼり',   effectText: '🎯 特殊マニアの出現率が 20%→35% にアップ！' },
+      // シークレット第1弾（10,000円〜）追加雑貨
+      { id: 'gold_reg',      name: '黄金のレジスター像',          cost: 800,  desc: 'まぶしく輝く 商売はんじょうの レジ像',       effectText: '💰 1発おつりの ありがとうチップが 2ばい！', secret: true, secretTier: 1 },
+      // シークレット第2弾（50,000円〜）追加雑貨
+      { id: 'red_carpet',    name: 'ロイヤル レッドカーペット',   cost: 1500, desc: '王様をおむかえする 豪華なあかいじゅうたん', effectText: '🤴 おうさま来店率UP ＆ 王様チップ +30えん！', secret: true, secretTier: 2 },
+      { id: 'rainbow_arch',  name: 'にじいろ 歓迎アーチ',         cost: 3000, desc: 'おみせが テーマパークになる 虹のアーチ',     effectText: '🌈 1日のおきゃくさん最大数が +3にん 増える！', secret: true, secretTier: 2 },
+      // シークレット第3弾（200,000円〜）追加雑貨
+      { id: 'space_antenna', name: 'うちゅう 交信アンテナ',       cost: 5000, desc: '銀河のかなたへ 電波をとばす 巨大アンテナ',   effectText: '🛸 うちゅうじん来店率UP ＆ いたずらUFO撃退半減！', secret: true, secretTier: 3 },
+      { id: 'charge_dock',   name: 'ミニ充電ドック',              cost: 8000, desc: 'スタッフ全員を パワーアップさせる未来装置', effectText: '🤖 店員・警備員・番犬・ロボの行動スピードUP！', secret: true, secretTier: 3 }
     ];
 
     function hasActiveDecor(decorId) {
       return Array.isArray(state.placedDecors) && state.placedDecors.includes(decorId);
     }
 
+    function getMaxDecorSpots(lv = state.shopLevel) {
+      if (lv >= 7) return 16;
+      if (lv >= 5) return 14;
+      if (lv >= 4) return 12;
+      return 8;
+    }
+
     function getDecorSpotsForLevel(lv) {
-      const shopW = lv >= 5 ? 16.4 : (lv === 4 ? 15.2 : (lv === 3 ? 13.6 : (lv === 2 ? 12.4 : 11.4)));
+      const shopW = lv >= 5 ? 16.8 : (lv === 4 ? 15.2 : (lv === 3 ? 13.6 : (lv === 2 ? 12.4 : 11.4)));
       const outerX = shopW / 2 + 1.05;
       return [
-        { index: 0, x: -outerX,        z:  2.2, label: 'ひだりまえ' },
-        { index: 1, x:  outerX,        z:  2.2, label: 'みぎまえ' },
-        { index: 2, x: -outerX,        z: -1.6, label: 'ひだりおく' },
-        { index: 3, x:  outerX,        z: -1.6, label: 'みぎおく' },
-        { index: 4, x: -4.2,           z:  3.7, label: 'いりぐち左' },
-        { index: 5, x:  4.2,           z:  3.7, label: 'いりぐち右' },
-        { index: 6, x: -(outerX + 1.6), z: 0.3, label: 'そとひだり' },
-        { index: 7, x:  (outerX + 1.6), z: 0.3, label: 'そとみぎ' },
-        { index: 8, x: -(outerX + 1.6), z: -2.8, label: 'おくひだり' },
-        { index: 9, x:  (outerX + 1.6), z: -2.8, label: 'おくみぎ' },
-        { index: 10, x: -6.4,          z:  3.7, label: 'まえひだり端' },
-        { index: 11, x:  6.4,          z:  3.7, label: 'まえみぎ端' }
+        { index: 0,  x: -outerX,         z:  2.2, label: 'ひだりまえ' },
+        { index: 1,  x:  outerX,         z:  2.2, label: 'みぎまえ' },
+        { index: 2,  x: -outerX,         z: -1.6, label: 'ひだりおく' },
+        { index: 3,  x:  outerX,         z: -1.6, label: 'みぎおく' },
+        { index: 4,  x: -4.2,            z:  3.7, label: 'いりぐち左' },
+        { index: 5,  x:  4.2,            z:  3.7, label: 'いりぐち右' },
+        { index: 6,  x: -(outerX + 1.6), z:  0.3, label: 'そとひだり' },
+        { index: 7,  x:  (outerX + 1.6), z:  0.3, label: 'そとみぎ' },
+        { index: 8,  x: -(outerX + 1.6), z: -2.8, label: 'おくひだり' },
+        { index: 9,  x:  (outerX + 1.6), z: -2.8, label: 'おくみぎ' },
+        { index: 10, x: -6.4,            z:  3.7, label: 'まえひだり端' },
+        { index: 11, x:  6.4,            z:  3.7, label: 'まえみぎ端' },
+        { index: 12, x: -outerX,         z: -4.2, label: 'うらひだり' },
+        { index: 13, x:  outerX,         z: -4.2, label: 'うらみぎ' },
+        { index: 14, x: -(outerX + 1.6), z:  3.0, label: 'そとまえ左' },
+        { index: 15, x:  (outerX + 1.6), z:  3.0, label: 'そとまえ右' }
       ];
     }
 
     const SHELF_MAX = 4;
-    const SAVE_KEY = 'yaoya_3d_voxel_save_v4';
+    const LEGACY_SAVE_KEY = 'yaoya_3d_voxel_save_v4';
+    const SAVE_KEY_PREFIX = 'yaoya_3d_voxel_save_v4_slot_';
+    const LAST_SLOT_KEY = 'yaoya_3d_voxel_last_slot_v4';
+    const SAVE_SLOTS = [1, 2];
+    const FINAL_GOAL_MONEY = 1000000;
+    const RECORDS_KEY = 'yaoya_3d_voxel_records_v4';
+
+    function loadRecords() {
+      try {
+        const raw = localStorage.getItem(RECORDS_KEY);
+        if (!raw) return [];
+        const arr = JSON.parse(raw);
+        return Array.isArray(arr) ? arr : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveGoalRecord(entry) {
+      const records = loadRecords();
+      const prevBest = records.length > 0 ? Math.min(...records.map(r => r.days)) : Infinity;
+      const isNewRecord = entry.days < prevBest;
+      records.push(entry);
+      // 日数が少ない順（同日数ならプレイ時間が短い順）にソート
+      records.sort((a, b) => (a.days - b.days) || ((a.playSeconds || 999999) - (b.playSeconds || 999999)));
+      try {
+        localStorage.setItem(RECORDS_KEY, JSON.stringify(records.slice(0, 50)));
+      } catch (e) {}
+      return { isNewRecord, rank: records.findIndex(r => r.id === entry.id) + 1 };
+    }
+
+    function formatPlayTime(sec) {
+      const s = Math.max(0, Math.floor(sec || 0));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const r = s % 60;
+      if (h > 0) return `${h}じかん${m}ふん${r}びょう`;
+      return `${m}ふん${r}びょう`;
+    }
+    let currentSlot = 1;
+    let pendingResetSlot = null;
+    let pendingResetFromTitle = false;
+    let pendingResetStep = 1;
+
+    function getSaveKey(slot = currentSlot) {
+      return `${SAVE_KEY_PREFIX}${slot}`;
+    }
+
+    function migrateLegacySaveIfNeeded() {
+      try {
+        const legacy = localStorage.getItem(LEGACY_SAVE_KEY);
+        if (legacy && !localStorage.getItem(getSaveKey(1))) {
+          localStorage.setItem(getSaveKey(1), legacy);
+        }
+        const last = Number(localStorage.getItem(LAST_SLOT_KEY));
+        if (SAVE_SLOTS.includes(last)) currentSlot = last;
+      } catch (e) {}
+    }
+
+    function getSlotSummary(slot) {
+      try {
+        const raw = localStorage.getItem(getSaveKey(slot));
+        if (!raw) return null;
+        const data = JSON.parse(raw);
+        return {
+          day: typeof data.day === 'number' ? data.day : 1,
+          money: typeof data.money === 'number' ? data.money : 50,
+          shopLevel: typeof data.shopLevel === 'number' ? data.shopLevel : 1
+        };
+      } catch (e) {
+        return null;
+      }
+    }
 
     function createDefaultState() {
       const stock = {};
@@ -946,10 +1405,16 @@
         shopLevel: 1,
         unlockedProducts: ['moyashi', 'ninjin', 'jagaimo', 'tomato'],
         ownedDecors: [],
-        placedDecors: [null, null, null, null, null, null, null, null, null, null, null, null],
+        placedDecors: Array(16).fill(null),
         selectedDecorForPlace: null,
         isDecorMode: false,
         secretUnlocked: false,
+        secret2Unlocked: false,
+        secret3Unlocked: false,
+        goalCleared: false,
+        goalClearedDay: null,
+        playSeconds: 0,
+        forceFeverNextDay: false,
         nextFeverDay: 7 + Math.floor(Math.random() * 4),
         isFeverDay: false,
         nextMouseDay: 3 + Math.floor(Math.random() * 3),
@@ -977,7 +1442,7 @@
     let state = createDefaultState();
     const iconUrls = {};
 
-    function saveGame() {
+    function saveGame(slot = currentSlot) {
       try {
         const data = {
           day: state.day,
@@ -987,19 +1452,27 @@
           ownedDecors: state.ownedDecors,
           placedDecors: state.placedDecors,
           secretUnlocked: state.secretUnlocked,
+          secret2Unlocked: state.secret2Unlocked,
+          secret3Unlocked: state.secret3Unlocked,
+          goalCleared: state.goalCleared,
+          goalClearedDay: state.goalClearedDay,
+          playSeconds: Math.floor(state.playSeconds || 0),
           nextFeverDay: state.nextFeverDay,
           nextMouseDay: state.nextMouseDay,
           stock: state.stock,
           shelfStock: state.shelfStock
         };
-        localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+        localStorage.setItem(getSaveKey(slot), JSON.stringify(data));
+        localStorage.setItem(LAST_SLOT_KEY, String(slot));
       } catch (e) {}
     }
 
-    function loadGame() {
+    function loadGame(slot = currentSlot) {
+      currentSlot = slot;
+      state = createDefaultState();
       try {
-        const raw = localStorage.getItem(SAVE_KEY);
-        if (!raw) return;
+        const raw = localStorage.getItem(getSaveKey(slot));
+        if (!raw) return false;
         const data = JSON.parse(raw);
         if (typeof data.day === 'number') state.day = data.day;
         if (typeof data.money === 'number') state.money = data.money;
@@ -1007,11 +1480,16 @@
         if (Array.isArray(data.unlockedProducts)) state.unlockedProducts = data.unlockedProducts;
         if (Array.isArray(data.ownedDecors)) state.ownedDecors = data.ownedDecors;
         if (typeof data.secretUnlocked === 'boolean') state.secretUnlocked = data.secretUnlocked;
+        if (typeof data.secret2Unlocked === 'boolean') state.secret2Unlocked = data.secret2Unlocked;
+        if (typeof data.secret3Unlocked === 'boolean') state.secret3Unlocked = data.secret3Unlocked;
+        if (typeof data.goalCleared === 'boolean') state.goalCleared = data.goalCleared;
+        if (typeof data.goalClearedDay === 'number') state.goalClearedDay = data.goalClearedDay;
+        if (typeof data.playSeconds === 'number') state.playSeconds = data.playSeconds;
         if (typeof data.nextFeverDay === 'number') state.nextFeverDay = data.nextFeverDay;
         if (typeof data.nextMouseDay === 'number') state.nextMouseDay = data.nextMouseDay;
         if (Array.isArray(data.placedDecors)) {
-          state.placedDecors = [null, null, null, null, null, null, null, null, null, null, null, null];
-          data.placedDecors.forEach((v, i) => { if (i < 12) state.placedDecors[i] = v; });
+          state.placedDecors = Array(16).fill(null);
+          data.placedDecors.forEach((v, i) => { if (i < 16) state.placedDecors[i] = v; });
         }
         if (data.stock) {
           PRODUCTS.forEach(p => {
@@ -1023,7 +1501,10 @@
             state.shelfStock[p.id] = Math.min(SHELF_MAX, Number(data.shelfStock[p.id] || 0));
           });
         }
-      } catch (e) {}
+        return true;
+      } catch (e) {
+        return false;
+      }
     }
 
     /* =========================================================================
@@ -1248,6 +1729,23 @@
         ctx.fillStyle = '#D97706'; ctx.fillRect(6, 13, 4, 1);
       });
 
+      Textures.maniaFaces = {};
+      MANIAS.forEach(m => {
+        Textures.maniaFaces[m.id] = makePixelTexture(ctx => {
+          ctx.fillStyle = '#FFE0BD'; ctx.fillRect(0, 0, 16, 16);
+          ctx.fillStyle = m.headbandColor; ctx.fillRect(0, 2, 16, 2);
+          ctx.fillStyle = '#1E293B'; ctx.fillRect(3, 6, 4, 3); ctx.fillRect(9, 6, 4, 3);
+          ctx.fillStyle = '#FEF08A'; ctx.fillRect(4, 7, 2, 1); ctx.fillRect(10, 7, 2, 1);
+          if (m.id === 'tamanegi_mania') {
+            // たまねぎで涙目
+            ctx.fillStyle = '#38BDF8'; ctx.fillRect(3, 9, 2, 2); ctx.fillRect(11, 9, 2, 2);
+          } else {
+            ctx.fillStyle = '#FB7185'; ctx.fillRect(2, 10, 2, 2); ctx.fillRect(12, 10, 2, 2);
+          }
+          ctx.fillStyle = '#EA580C'; ctx.fillRect(6, 11, 4, 2);
+        });
+      });
+
       Textures.royalFloor = makePixelTexture(ctx => {
         ctx.fillStyle = '#FEF9C3'; ctx.fillRect(0, 0, 16, 16);
         ctx.fillStyle = '#FDE047';
@@ -1264,6 +1762,50 @@
         ctx.fillRect(3, 5, 2, 3); ctx.fillRect(7, 4, 2, 4); ctx.fillRect(11, 5, 2, 3);
         ctx.fillStyle = '#EF4444'; ctx.fillRect(7, 9, 2, 2);
       }, 2, 1);
+
+      Textures.castleFloor = makePixelTexture(ctx => {
+        ctx.fillStyle = '#FDF2F8'; ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#FBCFE8'; ctx.fillRect(0, 0, 8, 8);
+        ctx.fillStyle = '#E0F2FE'; ctx.fillRect(8, 8, 8, 8);
+        ctx.fillStyle = '#FDE047'; ctx.fillRect(0, 7, 16, 1); ctx.fillRect(7, 0, 1, 16);
+      }, 8, 6);
+
+      Textures.rainbowRoof = makePixelTexture(ctx => {
+        const cols = ['#EF4444', '#F97316', '#FACC15', '#4ADE80', '#38BDF8', '#A855F7'];
+        cols.forEach((c, i) => {
+          ctx.fillStyle = c;
+          ctx.fillRect(Math.floor(i * 16 / 6), 0, 3, 16);
+        });
+      }, 5, 1);
+
+      Textures.galaxyFloor = makePixelTexture(ctx => {
+        ctx.fillStyle = '#0F172A'; ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#1E1B4B'; ctx.fillRect(0, 0, 8, 8); ctx.fillRect(8, 8, 8, 8);
+        ctx.fillStyle = '#38BDF8'; ctx.fillRect(0, 15, 16, 1); ctx.fillRect(15, 0, 1, 16);
+        ctx.fillStyle = '#FEF08A'; ctx.fillRect(3, 4, 1, 1); ctx.fillRect(11, 10, 1, 1);
+        ctx.fillStyle = '#F472B6'; ctx.fillRect(12, 3, 1, 1);
+      }, 8, 6);
+
+      Textures.galaxySign = makePixelTexture(ctx => {
+        ctx.fillStyle = '#0F172A'; ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#38BDF8'; ctx.fillRect(0, 0, 16, 2); ctx.fillRect(0, 14, 16, 2);
+        ctx.fillStyle = '#FACC15'; ctx.fillRect(7, 4, 2, 8); ctx.fillRect(4, 7, 8, 2);
+        ctx.fillStyle = '#F472B6'; ctx.fillRect(2, 5, 2, 2); ctx.fillRect(12, 9, 2, 2);
+      }, 2, 1);
+
+      Textures.kingFace = makePixelTexture(ctx => {
+        ctx.fillStyle = '#FFE0BD'; ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#1E293B'; ctx.fillRect(4, 6, 2, 2); ctx.fillRect(10, 6, 2, 2);
+        ctx.fillStyle = '#FFFFFF'; ctx.fillRect(3, 10, 10, 4); ctx.fillRect(5, 13, 6, 2);
+        ctx.fillStyle = '#EA580C'; ctx.fillRect(7, 11, 2, 1);
+      });
+
+      Textures.alienFace = makePixelTexture(ctx => {
+        ctx.fillStyle = '#4ADE80'; ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#0F172A'; ctx.fillRect(2, 5, 5, 5); ctx.fillRect(9, 5, 5, 5);
+        ctx.fillStyle = '#FFFFFF'; ctx.fillRect(3, 6, 2, 2); ctx.fillRect(10, 6, 2, 2);
+        ctx.fillStyle = '#15803D'; ctx.fillRect(6, 12, 4, 1);
+      });
 
       Textures.furoshiki = makePixelTexture(ctx => {
         ctx.fillStyle = '#15803D'; ctx.fillRect(0, 0, 16, 16);
@@ -1407,6 +1949,40 @@
           ctx.fillStyle = '#92400E'; ctx.fillRect(7, 2, 2, 2);
           ctx.fillStyle = '#38BDF8'; ctx.fillRect(9, 2, 3, 2);
         },
+        rainbow_suika: ctx => {
+          ctx.fillStyle = '#EF4444'; ctx.fillRect(3, 4, 10, 2);
+          ctx.fillStyle = '#FACC15'; ctx.fillRect(3, 6, 10, 2);
+          ctx.fillStyle = '#4ADE80'; ctx.fillRect(3, 8, 10, 2);
+          ctx.fillStyle = '#38BDF8'; ctx.fillRect(3, 10, 10, 2);
+          ctx.fillStyle = '#A855F7'; ctx.fillRect(5, 12, 6, 2);
+          ctx.fillStyle = '#16A34A'; ctx.fillRect(7, 2, 2, 2);
+        },
+        crystal_grape: ctx => {
+          ctx.fillStyle = '#38BDF8'; ctx.fillRect(4, 5, 8, 4); ctx.fillRect(5, 9, 6, 3); ctx.fillRect(7, 12, 2, 2);
+          ctx.fillStyle = '#E0F2FE'; ctx.fillRect(5, 6, 2, 2); ctx.fillRect(8, 8, 2, 2);
+          ctx.fillStyle = '#A855F7'; ctx.fillRect(6, 2, 4, 2);
+        },
+        legend_peach: ctx => {
+          ctx.fillStyle = '#FDA4AF'; ctx.fillRect(3, 5, 10, 8); ctx.fillRect(5, 4, 6, 10);
+          ctx.fillStyle = '#FFF1F2'; ctx.fillRect(5, 6, 3, 3);
+          ctx.fillStyle = '#FACC15'; ctx.fillRect(7, 2, 2, 2);
+          ctx.fillStyle = '#4ADE80'; ctx.fillRect(9, 2, 3, 2);
+        },
+        stardust_melon: ctx => {
+          ctx.fillStyle = '#312E81'; ctx.fillRect(3, 5, 10, 9); ctx.fillRect(5, 4, 6, 11);
+          ctx.fillStyle = '#FACC15'; ctx.fillRect(5, 7, 2, 2); ctx.fillRect(9, 10, 2, 2); ctx.fillRect(7, 2, 2, 2);
+          ctx.fillStyle = '#38BDF8'; ctx.fillRect(9, 6, 2, 2);
+        },
+        space_banana: ctx => {
+          ctx.fillStyle = '#38BDF8'; ctx.fillRect(4, 4, 3, 8); ctx.fillRect(7, 7, 5, 4); ctx.fillRect(10, 9, 3, 3);
+          ctx.fillStyle = '#FACC15'; ctx.fillRect(5, 6, 2, 2); ctx.fillRect(9, 8, 2, 2);
+          ctx.fillStyle = '#A855F7'; ctx.fillRect(4, 3, 2, 1);
+        },
+        god_cabbage: ctx => {
+          ctx.fillStyle = '#F59E0B'; ctx.fillRect(3, 4, 10, 9); ctx.fillRect(5, 3, 6, 11);
+          ctx.fillStyle = '#FEF08A'; ctx.fillRect(5, 5, 6, 6);
+          ctx.fillStyle = '#FFFFFF'; ctx.fillRect(7, 1, 2, 2);
+        },
         signboard: ctx => {
           ctx.fillStyle = '#92400E'; ctx.fillRect(3, 3, 10, 9); ctx.fillRect(4, 12, 2, 3); ctx.fillRect(10, 12, 2, 3);
           ctx.fillStyle = '#FFFDF5'; ctx.fillRect(4, 4, 8, 7);
@@ -1473,6 +2049,58 @@
         trophy: ctx => {
           ctx.fillStyle = '#FACC15'; ctx.fillRect(4, 2, 8, 6); ctx.fillRect(6, 8, 4, 4);
           ctx.fillStyle = '#92400E'; ctx.fillRect(4, 12, 8, 3);
+        },
+        scarecrow: ctx => {
+          ctx.fillStyle = '#FACC15'; ctx.fillRect(4, 2, 8, 3);
+          ctx.fillStyle = '#FEF3C7'; ctx.fillRect(5, 5, 6, 4);
+          ctx.fillStyle = '#EF4444'; ctx.fillRect(2, 9, 12, 3);
+          ctx.fillStyle = '#78350F'; ctx.fillRect(7, 12, 2, 4);
+        },
+        cat_tower: ctx => {
+          ctx.fillStyle = '#D6B88D'; ctx.fillRect(3, 12, 10, 3); ctx.fillRect(6, 5, 4, 7); ctx.fillRect(4, 3, 8, 3);
+          ctx.fillStyle = '#FB923C'; ctx.fillRect(5, 1, 6, 2);
+        },
+        robot_vac: ctx => {
+          ctx.fillStyle = '#334155'; ctx.fillRect(3, 6, 10, 6); ctx.fillRect(5, 5, 6, 8);
+          ctx.fillStyle = '#38BDF8'; ctx.fillRect(6, 7, 4, 2);
+        },
+        solar_panel: ctx => {
+          ctx.fillStyle = '#1E3A8A'; ctx.fillRect(2, 4, 12, 8);
+          ctx.fillStyle = '#60A5FA'; ctx.fillRect(3, 5, 4, 2); ctx.fillRect(9, 5, 4, 2); ctx.fillRect(3, 9, 4, 2); ctx.fillRect(9, 9, 4, 2);
+          ctx.fillStyle = '#64748B'; ctx.fillRect(7, 12, 2, 3);
+        },
+        speaker: ctx => {
+          ctx.fillStyle = '#1E293B'; ctx.fillRect(4, 2, 8, 12);
+          ctx.fillStyle = '#94A3B8'; ctx.fillRect(6, 4, 4, 3); ctx.fillRect(5, 9, 6, 4);
+          ctx.fillStyle = '#FACC15'; ctx.fillRect(7, 10, 2, 2);
+        },
+        mania_flag: ctx => {
+          ctx.fillStyle = '#78350F'; ctx.fillRect(3, 2, 2, 13);
+          ctx.fillStyle = '#EF4444'; ctx.fillRect(5, 2, 8, 9);
+          ctx.fillStyle = '#FEF08A'; ctx.fillRect(7, 4, 4, 5);
+        },
+        gold_reg: ctx => {
+          ctx.fillStyle = '#FACC15'; ctx.fillRect(3, 6, 10, 8); ctx.fillRect(5, 3, 6, 3);
+          ctx.fillStyle = '#FEF9C3'; ctx.fillRect(5, 8, 6, 2);
+          ctx.fillStyle = '#D97706'; ctx.fillRect(3, 12, 10, 2);
+        },
+        red_carpet: ctx => {
+          ctx.fillStyle = '#DC2626'; ctx.fillRect(3, 3, 10, 10);
+          ctx.fillStyle = '#FACC15'; ctx.fillRect(3, 3, 1, 10); ctx.fillRect(12, 3, 1, 10); ctx.fillRect(6, 6, 4, 4);
+        },
+        rainbow_arch: ctx => {
+          ctx.fillStyle = '#EF4444'; ctx.fillRect(2, 4, 12, 2); ctx.fillRect(2, 6, 2, 8); ctx.fillRect(12, 6, 2, 8);
+          ctx.fillStyle = '#FACC15'; ctx.fillRect(4, 6, 8, 2);
+          ctx.fillStyle = '#38BDF8'; ctx.fillRect(5, 8, 6, 2);
+        },
+        space_antenna: ctx => {
+          ctx.fillStyle = '#94A3B8'; ctx.fillRect(6, 8, 4, 7); ctx.fillRect(3, 4, 10, 4);
+          ctx.fillStyle = '#38BDF8'; ctx.fillRect(7, 1, 2, 4); ctx.fillRect(5, 2, 6, 1);
+        },
+        charge_dock: ctx => {
+          ctx.fillStyle = '#1E293B'; ctx.fillRect(3, 3, 10, 11);
+          ctx.fillStyle = '#22D3EE'; ctx.fillRect(5, 5, 6, 6);
+          ctx.fillStyle = '#FACC15'; ctx.fillRect(7, 6, 2, 4);
         }
       };
 
@@ -1558,6 +2186,32 @@
         ctx.fillText('👑VIP', 32, 27);
       }, '#FEF08A', '#7E22CE');
 
+      BubbleTextures.king = makeBubbleTex(ctx => {
+        ctx.fillStyle = '#B45309';
+        ctx.font = 'bold 18px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('👑おうさま', 32, 27);
+      }, '#FEF08A', '#DC2626');
+
+      BubbleTextures.alien = makeBubbleTex(ctx => {
+        ctx.fillStyle = '#0369A1';
+        ctx.font = 'bold 18px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('👽UFO!', 32, 27);
+      }, '#E0F2FE', '#7E22CE');
+
+      MANIAS.forEach(m => {
+        BubbleTextures[m.id] = makeBubbleTex(ctx => {
+          ctx.fillStyle = m.bubbleColor;
+          ctx.font = 'bold 16px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(m.bubbleText, 32, 27);
+        }, m.bubbleBg, m.bubbleBorder);
+      });
+
       const alertCanvas = document.createElement('canvas');
       alertCanvas.width = 48;
       alertCanvas.height = 48;
@@ -1580,7 +2234,7 @@
        ========================================================================= */
     let scene, camera, renderer, raycaster;
     let shopGroup, decorGroup, spotMarkersGroup, clerkGroup;
-    let partTimerGroup, guardGroup, watchdogGroup;
+    let partTimerGroup, partTimer2Group, guardGroup, watchdogGroup, robotGroup;
     let shelfGroups = {};
     let shelfAlertSprites = {};
     let shelfPositions = {};
@@ -1594,6 +2248,11 @@
     let registerQueue = [];
     let spawnTimer = 0;
     let richSpawnedToday = false;
+    let kingSpawnedToday = false;
+    let alienSpawnedToday = false;
+    let plannedManiaToday = null;
+    let maniaSpawnedToday = false;
+    let sharedEffectGeo = null;
     let activeThief = null;
     let thiefSpawnedToday = false;
     let thiefCheckTimer = 0;
@@ -1848,16 +2507,23 @@
       const lv = state.shopLevel;
       const activeIds = getActiveShelfProducts();
       const unlockedList = activeIds.map(id => PRODUCTS.find(p => p.id === id)).filter(Boolean);
-      const shopW = lv >= 5 ? 16.4 : (lv === 4 ? 15.2 : (lv === 3 ? 13.6 : (lv === 2 ? 12.4 : 11.4)));
+      const shopW = lv >= 5 ? 16.8 : (lv === 4 ? 15.2 : (lv === 3 ? 13.6 : (lv === 2 ? 12.4 : 11.4)));
       const shopD = 8.4;
       const shopCenterZ = -1.2;
       const backZ = shopCenterZ - shopD / 2;
+
+      // Lv.7 宇宙ステーション時は夜空カラーに変化
+      if (scene) {
+        scene.background = new THREE.Color(lv >= 7 ? '#0F172A' : (lv === 6 ? '#BAE6FD' : '#8ED6FF'));
+      }
 
       let floorTex = Textures.wood;
       let floorH = 0.2;
       if (lv === 3) { floorTex = Textures.brickFloor; floorH = 0.35; }
       if (lv === 4) { floorTex = Textures.superFloor; floorH = 0.28; }
-      if (lv >= 5) { floorTex = Textures.royalFloor; floorH = 0.32; }
+      if (lv === 5) { floorTex = Textures.royalFloor; floorH = 0.32; }
+      if (lv === 6) { floorTex = Textures.castleFloor; floorH = 0.34; }
+      if (lv >= 7) { floorTex = Textures.galaxyFloor; floorH = 0.34; }
 
       const floor = new THREE.Mesh(
         new THREE.BoxGeometry(shopW, floorH, shopD),
@@ -1889,7 +2555,69 @@
       const backRoofDepth = 2.6;
       const backRoofZ = backZ + backRoofDepth / 2;
 
-      if (lv >= 5) {
+      if (lv >= 7) {
+        const galaxyTop = new THREE.Mesh(
+          new THREE.BoxGeometry(shopW + 0.5, 0.7, backRoofDepth),
+          new THREE.MeshLambertMaterial({ color: 0x1E1B4B })
+        );
+        galaxyTop.position.set(0, 3.38, backRoofZ);
+        shopGroup.add(galaxyTop);
+
+        const neonTrim = new THREE.Mesh(
+          new THREE.BoxGeometry(shopW + 0.6, 0.16, backRoofDepth + 0.12),
+          new THREE.MeshBasicMaterial({ color: 0x38BDF8 })
+        );
+        neonTrim.position.set(0, 3.05, backRoofZ);
+        shopGroup.add(neonTrim);
+
+        const signBoard = new THREE.Mesh(
+          new THREE.BoxGeometry(5.6, 1.4, 0.28),
+          new THREE.MeshLambertMaterial({ map: Textures.galaxySign })
+        );
+        signBoard.position.set(0, 4.3, backRoofZ + 0.3);
+        shopGroup.add(signBoard);
+
+        // 屋根の上に光る星＆ミニUFOオブジェ
+        [-5.2, 5.2].forEach((sx, idx) => {
+          const star = new THREE.Mesh(
+            new THREE.BoxGeometry(0.55, 0.55, 0.55),
+            new THREE.MeshBasicMaterial({ color: idx === 0 ? 0xFACC15 : 0xF472B6 })
+          );
+          star.position.set(sx, 4.25, backRoofZ);
+          star.rotation.set(0.5, 0.5, 0.5);
+          shopGroup.add(star);
+        });
+      } else if (lv === 6) {
+        const castleTop = new THREE.Mesh(
+          new THREE.BoxGeometry(shopW + 0.4, 0.68, backRoofDepth),
+          new THREE.MeshLambertMaterial({ map: Textures.rainbowRoof })
+        );
+        castleTop.position.set(0, 3.36, backRoofZ);
+        shopGroup.add(castleTop);
+
+        const pinkTrim = new THREE.Mesh(
+          new THREE.BoxGeometry(shopW + 0.5, 0.18, backRoofDepth + 0.1),
+          new THREE.MeshLambertMaterial({ color: 0xF472B6 })
+        );
+        pinkTrim.position.set(0, 3.04, backRoofZ);
+        shopGroup.add(pinkTrim);
+
+        // お城の塔（左右）
+        [-shopW / 2 + 0.7, shopW / 2 - 0.7].forEach(tx => {
+          const tower = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.4, 1.2), new THREE.MeshLambertMaterial({ color: 0xFFFDF5 }));
+          tower.position.set(tx, 4.2, backRoofZ);
+          const spire = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.85), new THREE.MeshLambertMaterial({ color: 0x38BDF8 }));
+          spire.position.set(tx, 5.2, backRoofZ);
+          shopGroup.add(tower, spire);
+        });
+
+        const signBoard = new THREE.Mesh(
+          new THREE.BoxGeometry(5.4, 1.35, 0.26),
+          new THREE.MeshLambertMaterial({ map: Textures.royalSign })
+        );
+        signBoard.position.set(0, 4.3, backRoofZ + 0.3);
+        shopGroup.add(signBoard);
+      } else if (lv === 5) {
         const royalTop = new THREE.Mesh(
           new THREE.BoxGeometry(shopW + 0.4, 0.65, backRoofDepth),
           new THREE.MeshLambertMaterial({ color: 0x7E22CE })
@@ -1983,12 +2711,12 @@
           { x:  sideX, z:  1.1, standX:  sideX - standOffset, standZ:  1.1 }
         );
       } else {
-        const leftZs = [-2.5, -1.2, 0.1, 1.4, 2.5];
+        const leftZs = [-2.7, -1.65, -0.6, 0.45, 1.5, 2.55];
         leftZs.forEach(z => slotConfigs.push({ x: -sideX, z, standX: -sideX + standOffset, standZ: z }));
         leftZs.forEach(z => slotConfigs.push({ x:  sideX, z, standX:  sideX - standOffset, standZ: z }));
-        const centerXs = [-3.6, -2.4, -1.2, 0.0, 1.2, 2.4, 3.6];
-        centerXs.forEach(x => slotConfigs.push({ x, z: 0.2, standX: x, standZ: -1.05 }));
-        const frontXs = [-3.6, -2.4, -1.2, 0.0, 1.2, 2.4, 3.6];
+        const centerXs = [-4.6, -3.45, -2.3, -1.15, 0.0, 1.15, 2.3, 3.45, 4.6];
+        centerXs.forEach(x => slotConfigs.push({ x, z: 0.15, standX: x, standZ: -1.05 }));
+        const frontXs = [-4.6, -3.45, -2.3, -1.15, 0.0, 1.15, 2.3, 3.45, 4.6];
         frontXs.forEach(x => slotConfigs.push({ x, z: 2.2, standX: x, standZ: 1.05 }));
       }
 
@@ -2179,6 +2907,101 @@
         const cup = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.55, 0.6), new THREE.MeshLambertMaterial({ color: 0xFACC15 }));
         cup.position.y = 1.02;
         g.add(ped, stem, cup);
+      } else if (decorId === 'scarecrow') {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.5, 0.14), new THREE.MeshLambertMaterial({ color: 0x78350F }));
+        post.position.y = 0.75;
+        const arms = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.14, 0.14), new THREE.MeshLambertMaterial({ color: 0xEF4444 }));
+        arms.position.y = 1.05;
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.52, 0.3), new THREE.MeshLambertMaterial({ color: 0xEF4444 }));
+        body.position.y = 0.95;
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 0.38), new THREE.MeshLambertMaterial({ color: 0xFEF3C7 }));
+        head.position.y = 1.42;
+        const hat = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.14, 0.65), new THREE.MeshLambertMaterial({ color: 0xFACC15 }));
+        hat.position.y = 1.66;
+        g.add(post, arms, body, head, hat);
+      } else if (decorId === 'cat_tower') {
+        const base = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.16, 0.9), new THREE.MeshLambertMaterial({ color: 0xD6B88D }));
+        base.position.y = 0.08;
+        const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.15, 0.28), new THREE.MeshLambertMaterial({ color: 0xB45309 }));
+        pillar.position.y = 0.65;
+        const mid = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.12, 0.68), new THREE.MeshLambertMaterial({ color: 0xFEF3C7 }));
+        mid.position.set(0.18, 0.75, 0);
+        const top = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.16, 0.65), new THREE.MeshLambertMaterial({ color: 0xFDBA74 }));
+        top.position.y = 1.28;
+        g.add(base, pillar, mid, top);
+      } else if (decorId === 'robot_vac') {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.22, 0.75), new THREE.MeshLambertMaterial({ color: 0x334155 }));
+        body.position.y = 0.12;
+        const led = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.32), new THREE.MeshBasicMaterial({ color: 0x38BDF8 }));
+        led.position.y = 0.25;
+        g.add(body, led);
+      } else if (decorId === 'solar_panel') {
+        const stand = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.85, 0.22), new THREE.MeshLambertMaterial({ color: 0x64748B }));
+        stand.position.y = 0.42;
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.1, 0.8), new THREE.MeshLambertMaterial({ color: 0x1E3A8A }));
+        panel.position.y = 0.95;
+        panel.rotation.x = 0.45;
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.12, 0.64), new THREE.MeshBasicMaterial({ color: 0x38BDF8 }));
+        trim.position.y = 0.96;
+        trim.rotation.x = 0.45;
+        g.add(stand, panel, trim);
+      } else if (decorId === 'speaker') {
+        const box = new THREE.Mesh(new THREE.BoxGeometry(0.68, 1.25, 0.58), new THREE.MeshLambertMaterial({ color: 0x1E293B }));
+        box.position.y = 0.62;
+        const cone1 = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.1), new THREE.MeshLambertMaterial({ color: 0x94A3B8 }));
+        cone1.position.set(0, 0.42, 0.28);
+        const cone2 = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.1), new THREE.MeshBasicMaterial({ color: 0xFACC15 }));
+        cone2.position.set(0, 0.92, 0.28);
+        g.add(box, cone1, cone2);
+      } else if (decorId === 'mania_flag') {
+        const pole = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.1, 0.1), new THREE.MeshLambertMaterial({ color: 0x78350F }));
+        pole.position.set(-0.28, 1.05, 0);
+        const banner = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.15, 0.08), new THREE.MeshLambertMaterial({ color: 0xEF4444 }));
+        banner.position.set(0.08, 1.45, 0);
+        const mark = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.45, 0.1), new THREE.MeshBasicMaterial({ color: 0xFEF08A }));
+        mark.position.set(0.08, 1.45, 0);
+        g.add(pole, banner, mark);
+      } else if (decorId === 'gold_reg') {
+        const ped = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.55, 0.75), new THREE.MeshLambertMaterial({ color: 0x7E22CE }));
+        ped.position.y = 0.28;
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.55, 0.6), new THREE.MeshLambertMaterial({ color: 0xFACC15 }));
+        body.position.y = 0.82;
+        const disp = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.24, 0.12), new THREE.MeshBasicMaterial({ color: 0xFEF9C3 }));
+        disp.position.set(0, 1.22, -0.1);
+        g.add(ped, body, disp);
+      } else if (decorId === 'red_carpet') {
+        const rug = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 1.3), new THREE.MeshLambertMaterial({ color: 0xDC2626 }));
+        rug.position.y = 0.05;
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.06, 1.38), new THREE.MeshLambertMaterial({ color: 0xFACC15 }));
+        trim.position.y = 0.03;
+        g.add(trim, rug);
+      } else if (decorId === 'rainbow_arch') {
+        const pL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.85, 0.22), new THREE.MeshLambertMaterial({ color: 0xEF4444 }));
+        pL.position.set(-0.55, 0.92, 0);
+        const pR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.85, 0.22), new THREE.MeshLambertMaterial({ color: 0x38BDF8 }));
+        pR.position.set(0.55, 0.92, 0);
+        const top = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.34, 0.26), new THREE.MeshLambertMaterial({ map: Textures.rainbowRoof }));
+        top.position.set(0, 1.92, 0);
+        g.add(pL, pR, top);
+      } else if (decorId === 'space_antenna') {
+        const base = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.55, 0.68), new THREE.MeshLambertMaterial({ color: 0x475569 }));
+        base.position.y = 0.28;
+        const mast = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.45, 0.16), new THREE.MeshLambertMaterial({ color: 0xCBD5E1 }));
+        mast.position.y = 1.15;
+        const dish = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.24, 0.85), new THREE.MeshLambertMaterial({ color: 0x94A3B8 }));
+        dish.position.y = 1.65;
+        const orb = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.28), new THREE.MeshBasicMaterial({ color: 0x38BDF8 }));
+        orb.position.y = 2.05;
+        g.add(base, mast, dish, orb);
+        animatedDecors.push({ type: 'balloon', mesh: orb });
+      } else if (decorId === 'charge_dock') {
+        const base = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.25, 0.95), new THREE.MeshLambertMaterial({ color: 0x1E293B }));
+        base.position.y = 0.12;
+        const core = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.1, 0.55), new THREE.MeshBasicMaterial({ color: 0x22D3EE }));
+        core.position.y = 0.78;
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.2, 0.75), new THREE.MeshLambertMaterial({ color: 0xFACC15 }));
+        cap.position.y = 1.42;
+        g.add(base, core, cap);
       }
       return g;
     }
@@ -2189,7 +3012,7 @@
       if (!state.isDecorMode) return;
 
       const spots = getDecorSpotsForLevel(state.shopLevel);
-      const activeCount = state.shopLevel >= 4 ? 12 : 8;
+      const activeCount = getMaxDecorSpots(state.shopLevel);
       spots.slice(0, activeCount).forEach(spot => {
         const markerGroup = new THREE.Group();
         const base = new THREE.Mesh(
@@ -2324,6 +3147,37 @@
         const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.08), new THREE.MeshLambertMaterial({ color: 0x38BDF8 }));
         leaf.position.set(0.05, 0.15, 0);
         g.add(body, leaf);
+      } else if (productId === 'rainbow_suika') {
+        const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.32), new THREE.MeshLambertMaterial({ color: 0xEF4444 }));
+        b1.position.y = 0.08;
+        const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.32), new THREE.MeshLambertMaterial({ color: 0xFACC15 }));
+        const b3 = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.32), new THREE.MeshLambertMaterial({ color: 0x38BDF8 }));
+        b3.position.y = -0.08;
+        g.add(b1, b2, b3);
+      } else if (productId === 'crystal_grape') {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.3), new THREE.MeshLambertMaterial({ color: 0x38BDF8 }));
+        const top = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 0.12), new THREE.MeshLambertMaterial({ color: 0xA855F7 }));
+        top.position.y = 0.14;
+        g.add(body, top);
+      } else if (productId === 'legend_peach') {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.26, 0.26), new THREE.MeshLambertMaterial({ color: 0xFDA4AF }));
+        const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.06, 0.1), new THREE.MeshLambertMaterial({ color: 0xFACC15 }));
+        leaf.position.y = 0.16;
+        g.add(body, leaf);
+      } else if (productId === 'stardust_melon') {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.3, 0.32), new THREE.MeshLambertMaterial({ color: 0x312E81 }));
+        const star = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), new THREE.MeshBasicMaterial({ color: 0xFACC15 }));
+        star.position.y = 0.2;
+        g.add(body, star);
+      } else if (productId === 'space_banana') {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.38), new THREE.MeshBasicMaterial({ color: 0x38BDF8 }));
+        body.rotation.y = 0.35;
+        g.add(body);
+      } else if (productId === 'god_cabbage') {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.3, 0.34), new THREE.MeshLambertMaterial({ color: 0xF59E0B }));
+        const halo = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 0.22), new THREE.MeshBasicMaterial({ color: 0xFEF08A }));
+        halo.position.y = 0.22;
+        g.add(body, halo);
       }
       return g;
     }
@@ -2401,13 +3255,17 @@
         clerkGroup.rotation.y = 0;
       }
     }
-    const PART_TIMER_HOME = { x: -2.15, z: -3.55 };
-    const GUARD_HOME      = { x:  4.85, z:  2.55 };
-    const WATCHDOG_HOME   = { x: -4.85, z:  2.55 };
+    const PART_TIMER_HOME  = { x: -2.15, z: -3.55 };
+    const PART_TIMER2_HOME = { x:  2.15, z: -3.55 };
+    const GUARD_HOME       = { x:  5.25, z:  2.75 };
+    const WATCHDOG_HOME    = { x: -5.25, z:  2.75 };
+    const ROBOT_HOME       = { x:  0.0,  z: -2.2  };
 
-    let partTimerAction = { targetProductId: null, targetX: PART_TIMER_HOME.x, targetZ: PART_TIMER_HOME.z, stayTimer: 0, cooldown: 1.0, walkTime: 0 };
-    let guardAction     = { attackCooldown: 0, walkTime: 0 };
-    let watchdogAction  = { attackCooldown: 0, walkTime: 0 };
+    let partTimerAction  = { targetProductId: null, stayTimer: 0, cooldown: 1.0, walkTime: 0 };
+    let partTimer2Action = { targetProductId: null, stayTimer: 0, cooldown: 1.2, walkTime: 0 };
+    let guardAction      = { attackCooldown: 0, walkTime: 0 };
+    let watchdogAction   = { attackCooldown: 0, walkTime: 0 };
+    let robotAction      = { targetProductId: null, stayTimer: 0, cooldown: 0.6, attackCooldown: 0, walkTime: 0 };
 
     function buildHelpers() {
       // アルバイト店員（Lv.3〜：水色エプロン）
@@ -2498,24 +3356,63 @@
       watchdogGroup.userData = { tail: dTail };
       scene.add(watchdogGroup);
 
+
+      // 2人目のアルバイト店員（Lv.6〜：ピンクエプロン）
+      partTimer2Group = new THREE.Group();
+      const pt2Body = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.7, 0.42), new THREE.MeshLambertMaterial({ color: 0xF472B6 }));
+      pt2Body.position.y = 0.8;
+      const pt2Head = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.56, 0.56), ptHeadMats);
+      pt2Head.position.y = 1.48;
+      const pt2Cap = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.16, 0.62), new THREE.MeshLambertMaterial({ color: 0xDB2777 }));
+      pt2Cap.position.y = 1.82;
+      const pt2LA = new THREE.Mesh(ptArmGeo, ptArmMat); pt2LA.position.set(-0.39, 0.85, 0);
+      const pt2RA = new THREE.Mesh(ptArmGeo, ptArmMat); pt2RA.position.set(0.39, 0.85, 0);
+      partTimer2Group.add(pt2Body, pt2Head, pt2Cap, pt2LA, pt2RA);
+      scene.add(partTimer2Group);
+
+      // スーパーロボット店員（Lv.7〜：うちゅうステーション専用・超高速補充＆レーザー迎撃）
+      robotGroup = new THREE.Group();
+      const rBody = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.74, 0.48), new THREE.MeshLambertMaterial({ color: 0xE2E8F0 }));
+      rBody.position.y = 0.92;
+      const rCore = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.08), new THREE.MeshBasicMaterial({ color: 0x38BDF8 }));
+      rCore.position.set(0, 0.98, 0.26);
+      const rHead = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.5, 0.52), new THREE.MeshLambertMaterial({ color: 0xCBD5E1 }));
+      rHead.position.y = 1.58;
+      const rVisor = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.08), new THREE.MeshBasicMaterial({ color: 0x22D3EE }));
+      rVisor.position.set(0, 1.6, 0.27);
+      const rAnt = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.3, 0.08), new THREE.MeshBasicMaterial({ color: 0xFACC15 }));
+      rAnt.position.y = 1.98;
+      const rHover = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.42), new THREE.MeshBasicMaterial({ color: 0x38BDF8 }));
+      rHover.position.y = 0.36;
+      robotGroup.add(rBody, rCore, rHead, rVisor, rAnt, rHover);
+      scene.add(robotGroup);
+
       resetHelpersToHome();
       updateHelpersVisibility();
     }
 
     function updateHelpersVisibility() {
-      if (partTimerGroup) partTimerGroup.visible = state.shopLevel >= 3;
-      if (guardGroup)     guardGroup.visible     = state.shopLevel >= 4;
-      if (watchdogGroup)  watchdogGroup.visible  = state.shopLevel >= 4;
+      if (partTimerGroup)  partTimerGroup.visible  = state.shopLevel >= 3;
+      if (partTimer2Group) partTimer2Group.visible = state.shopLevel >= 6;
+      if (guardGroup)      guardGroup.visible      = state.shopLevel >= 4;
+      if (watchdogGroup)   watchdogGroup.visible   = state.shopLevel >= 4;
+      if (robotGroup)      robotGroup.visible      = state.shopLevel >= 7;
     }
 
     function resetHelpersToHome() {
       const floorY = state.shopLevel === 3 ? 0.35 : (state.shopLevel >= 5 ? 0.32 : (state.shopLevel === 4 ? 0.28 : 0.2));
-      partTimerAction = { targetProductId: null, targetX: PART_TIMER_HOME.x, targetZ: PART_TIMER_HOME.z, stayTimer: 0, cooldown: 1.0, walkTime: 0 };
-      guardAction     = { attackCooldown: 0, walkTime: 0 };
-      watchdogAction  = { attackCooldown: 0, walkTime: 0 };
+      partTimerAction  = { targetProductId: null, stayTimer: 0, cooldown: 1.0, walkTime: 0 };
+      partTimer2Action = { targetProductId: null, stayTimer: 0, cooldown: 1.2, walkTime: 0 };
+      guardAction      = { attackCooldown: 0, walkTime: 0 };
+      watchdogAction   = { attackCooldown: 0, walkTime: 0 };
+      robotAction      = { targetProductId: null, stayTimer: 0, cooldown: 0.5, attackCooldown: 0, walkTime: 0 };
       if (partTimerGroup) {
         partTimerGroup.position.set(PART_TIMER_HOME.x, floorY, PART_TIMER_HOME.z);
         partTimerGroup.rotation.y = 0;
+      }
+      if (partTimer2Group) {
+        partTimer2Group.position.set(PART_TIMER2_HOME.x, floorY, PART_TIMER2_HOME.z);
+        partTimer2Group.rotation.y = 0;
       }
       if (guardGroup) {
         guardGroup.position.set(GUARD_HOME.x, floorY, GUARD_HOME.z);
@@ -2525,9 +3422,15 @@
         watchdogGroup.position.set(WATCHDOG_HOME.x, floorY, WATCHDOG_HOME.z);
         watchdogGroup.rotation.y = 0;
       }
+      if (robotGroup) {
+        robotGroup.position.set(ROBOT_HOME.x, floorY + 0.15, ROBOT_HOME.z);
+        robotGroup.rotation.y = 0;
+      }
     }
 
     function updateHelpersAnimation(dt, time, floorY) {
+      const dockBoost = hasActiveDecor('charge_dock') ? 1.35 : 1.0;
+      const dockCdMult = hasActiveDecor('charge_dock') ? 0.7 : 1.0;
       // 1. アルバイト店員（Lv.3〜）：空の棚・減った棚を自動で補充
       if (partTimerGroup && partTimerGroup.visible) {
         const pt = partTimerAction;
@@ -2541,7 +3444,7 @@
               const dz = sp.standZ - partTimerGroup.position.z;
               const dist = Math.hypot(dx, dz);
               if (dist > 0.16) {
-                const spd = hasActiveDecor('bench') ? 5.8 : 4.3;
+                const spd = (hasActiveDecor('bench') ? 5.8 : 4.3) * dockBoost;
                 partTimerGroup.position.x += (dx / dist) * spd * dt;
                 partTimerGroup.position.z += (dz / dist) * spd * dt;
                 partTimerGroup.rotation.y = Math.atan2(dx, dz);
@@ -2565,7 +3468,7 @@
                   }
                   pt.targetProductId = null;
                   pt.stayTimer = 0;
-                  pt.cooldown = state.shopLevel >= 5 ? 0.9 : 1.4;
+                  pt.cooldown = (state.shopLevel >= 5 ? 0.9 : 1.4) * dockCdMult;
                 }
               }
             }
@@ -2626,8 +3529,8 @@
           const dist = Math.hypot(dx, dz);
           guardGroup.rotation.y = Math.atan2(dx, dz);
           if (dist > 1.15) {
-            guardGroup.position.x += (dx / dist) * 5.0 * dt;
-            guardGroup.position.z += (dz / dist) * 5.0 * dt;
+            guardGroup.position.x += (dx / dist) * (5.0 * dockBoost) * dt;
+            guardGroup.position.z += (dz / dist) * (5.0 * dockBoost) * dt;
             guardAction.walkTime += dt * 15;
             guardGroup.position.y = floorY + Math.abs(Math.sin(guardAction.walkTime)) * 0.1;
           } else {
@@ -2684,8 +3587,8 @@
           const dist = Math.hypot(dx, dz);
           watchdogGroup.rotation.y = Math.atan2(dx, dz);
           if (dist > 1.0) {
-            watchdogGroup.position.x += (dx / dist) * 5.6 * dt;
-            watchdogGroup.position.z += (dz / dist) * 5.6 * dt;
+            watchdogGroup.position.x += (dx / dist) * (5.6 * dockBoost) * dt;
+            watchdogGroup.position.z += (dz / dist) * (5.6 * dockBoost) * dt;
             watchdogAction.walkTime += dt * 18;
             watchdogGroup.position.y = floorY + Math.abs(Math.sin(watchdogAction.walkTime)) * 0.14;
           } else {
@@ -2716,8 +3619,505 @@
           }
         }
       }
+      // 1b. 2人目のアルバイト店員（Lv.6〜）
+      if (partTimer2Group && partTimer2Group.visible) {
+        const pt2 = partTimer2Action;
+        if (state.phase === 'open') {
+          if (pt2.targetProductId) {
+            const sp = shelfPositions[pt2.targetProductId];
+            if (!sp || (state.stock[pt2.targetProductId] || 0) <= 0 || (state.shelfStock[pt2.targetProductId] || 0) >= SHELF_MAX) {
+              pt2.targetProductId = null;
+            } else {
+              const dx = sp.standX - partTimer2Group.position.x;
+              const dz = sp.standZ - partTimer2Group.position.z;
+              const dist = Math.hypot(dx, dz);
+              if (dist > 0.16) {
+                const spd = (hasActiveDecor('bench') ? 6.2 : 4.8) * dockBoost;
+                partTimer2Group.position.x += (dx / dist) * spd * dt;
+                partTimer2Group.position.z += (dz / dist) * spd * dt;
+                partTimer2Group.rotation.y = Math.atan2(dx, dz);
+                pt2.walkTime += dt * 15;
+                partTimer2Group.position.y = floorY + Math.abs(Math.sin(pt2.walkTime)) * 0.1;
+              } else {
+                pt2.stayTimer += dt;
+                if (pt2.stayTimer >= 0.3) {
+                  const pid = pt2.targetProductId;
+                  const add = Math.min(2, SHELF_MAX - (state.shelfStock[pid] || 0), state.stock[pid] || 0);
+                  if (add > 0) {
+                    state.stock[pid] -= add;
+                    state.shelfStock[pid] += add;
+                    SoundFX.restock();
+                    updateShelves3D();
+                    renderRestockBar();
+                    updateShopStatusMessage();
+                  }
+                  pt2.targetProductId = null;
+                  pt2.stayTimer = 0;
+                  pt2.cooldown = 0.85 * dockCdMult;
+                }
+              }
+            }
+          } else {
+            pt2.cooldown = Math.max(0, pt2.cooldown - dt);
+            if (pt2.cooldown <= 0) {
+              const activeIds = getActiveShelfProducts();
+              const otherId = partTimerAction.targetProductId;
+              let pick = activeIds.find(id => id !== otherId && (state.shelfStock[id] || 0) === 0 && (state.stock[id] || 0) > 0 && shelfPositions[id]);
+              if (!pick) pick = activeIds.find(id => id !== otherId && (state.shelfStock[id] || 0) < SHELF_MAX && (state.stock[id] || 0) > 0 && shelfPositions[id]);
+              if (pick) { pt2.targetProductId = pick; pt2.stayTimer = 0; }
+            }
+            if (!pt2.targetProductId) {
+              const dx = PART_TIMER2_HOME.x - partTimer2Group.position.x;
+              const dz = PART_TIMER2_HOME.z - partTimer2Group.position.z;
+              const dist = Math.hypot(dx, dz);
+              if (dist > 0.16) {
+                partTimer2Group.position.x += (dx / dist) * 4.0 * dt;
+                partTimer2Group.position.z += (dz / dist) * 4.0 * dt;
+                partTimer2Group.rotation.y = Math.atan2(dx, dz);
+              } else {
+                partTimer2Group.rotation.y = 0;
+                partTimer2Group.position.y = floorY + Math.sin(time * 0.0045 + 2.5) * 0.03;
+              }
+            }
+          }
+        } else {
+          partTimer2Group.position.y = floorY + Math.sin(time * 0.0045 + 2.5) * 0.03;
+        }
+      }
+
+      // 4. スーパーロボット店員（Lv.7〜）：おじゃま迎撃＋超高速満タン補充
+      if (robotGroup && robotGroup.visible) {
+        const rb = robotAction;
+        rb.attackCooldown = Math.max(0, rb.attackCooldown - dt);
+        robotGroup.position.y = floorY + 0.18 + Math.sin(time * 0.008) * 0.08;
+        if (state.phase === 'open') {
+          const aliveMice = activeMice.filter(m => m.state !== 'escaping' && !m.finished);
+          const hasThreat = (activeThief && activeThief.state !== 'escaping') || aliveMice.length > 0 || (Gimmicks.active && Gimmicks.active.type !== 'blackout');
+          if (hasThreat && rb.attackCooldown <= 0) {
+            if (activeThief && activeThief.state !== 'escaping') {
+              hitThief();
+            } else if (aliveMice.length > 0) {
+              hitMouse(aliveMice[0]);
+            } else if (Gimmicks.active && Gimmicks.active.type !== 'blackout') {
+              Gimmicks.hitActive();
+            }
+            spawnHappyEffects(robotGroup.position, 3, 1.4);
+            rb.attackCooldown = 0.75 * dockCdMult;
+          } else {
+            rb.cooldown = Math.max(0, rb.cooldown - dt);
+            if (rb.cooldown <= 0) {
+              const activeIds = getActiveShelfProducts();
+              const pick = activeIds.find(id => (state.shelfStock[id] || 0) < SHELF_MAX && (state.stock[id] || 0) > 0 && shelfPositions[id]);
+              if (pick) {
+                const add = Math.min(SHELF_MAX - (state.shelfStock[pick] || 0), state.stock[pick] || 0);
+                if (add > 0) {
+                  state.stock[pick] -= add;
+                  state.shelfStock[pick] += add;
+                  const sp = shelfPositions[pick];
+                  robotGroup.position.x = sp.standX;
+                  robotGroup.position.z = sp.standZ;
+                  updateShelves3D();
+                  renderRestockBar();
+                  spawnHappyEffects(robotGroup.position, 2, 1.2);
+                }
+              }
+              rb.cooldown = 1.0 * dockCdMult;
+            }
+          }
+        }
+      }
+
     }
 
+
+
+    /* =========================================================================
+       4.5 おじゃまギミック統合システム（全7種・軽量設計＆同時1種制限）
+       ========================================================================= */
+    const Gimmicks = {
+      active: null,
+      plannedQueue: [],
+      group: null,
+
+      ensureGroup() {
+        if (!this.group && scene) {
+          this.group = new THREE.Group();
+          scene.add(this.group);
+        }
+      },
+
+      clear() {
+        this.active = null;
+        if (this.group) {
+          while (this.group.children.length > 0) this.group.remove(this.group.children[0]);
+        }
+        const ui = document.getElementById('gimmick-alert-ui');
+        if (ui) ui.classList.add('hidden');
+        const bo = document.getElementById('blackout-overlay');
+        if (bo) { bo.classList.add('hidden'); bo.classList.remove('flex'); }
+      },
+
+      scheduleForDay(estimatedDuration) {
+        this.clear();
+        this.plannedQueue = [];
+        // 負荷とテンポを考慮し、1日に最大1〜2回、重ならないタイミングで発生させる
+        const pool = ['crow', 'cat', 'leaves'];
+        if (state.shopLevel >= 2) pool.push('blackout');
+        if (state.shopLevel >= 3) pool.push('rival');
+        if (state.secret2Unlocked) pool.push('phantom');
+        if (state.secret3Unlocked) pool.push('ufo');
+
+        const eventCount = Math.random() < 0.72 ? (state.shopLevel >= 3 && Math.random() < 0.4 ? 2 : 1) : 0;
+        const used = new Set();
+        for (let i = 0; i < eventCount; i++) {
+          const cand = pool.filter(x => !used.has(x));
+          if (cand.length === 0) break;
+          const pick = cand[Math.floor(Math.random() * cand.length)];
+          used.add(pick);
+          const triggerAt = (i === 0 ? 4.0 : Math.max(12.0, estimatedDuration * 0.48)) + Math.random() * 5.0;
+          this.plannedQueue.push({ type: pick, time: triggerAt, spawned: false });
+        }
+      },
+
+      getCustomerSpeedMultiplier() {
+        if (!this.active) return 1.0;
+        if (this.active.type === 'cat') return hasActiveDecor('cat_tower') ? 0.85 : 0.45;
+        if (this.active.type === 'leaves') return 0.55;
+        return 1.0;
+      },
+
+      getEntryRateMultiplier() {
+        if (this.active && this.active.type === 'rival') return 0.45;
+        return 1.0;
+      },
+
+      isBlackout() {
+        return !!(this.active && this.active.type === 'blackout');
+      },
+
+      updateUI() {
+        const ui = document.getElementById('gimmick-alert-ui');
+        const bo = document.getElementById('blackout-overlay');
+        if (!this.active) {
+          if (ui) ui.classList.add('hidden');
+          if (bo) { bo.classList.add('hidden'); bo.classList.remove('flex'); }
+          return;
+        }
+        const a = this.active;
+        if (a.type === 'blackout') {
+          if (ui) ui.classList.add('hidden');
+          if (bo) {
+            bo.classList.remove('hidden');
+            bo.classList.add('flex');
+            document.getElementById('blackout-taps-left').textContent = a.hp;
+          }
+          return;
+        }
+        if (bo) { bo.classList.add('hidden'); bo.classList.remove('flex'); }
+        if (!ui) return;
+        ui.classList.remove('hidden');
+        document.getElementById('gimmick-alert-title').textContent = a.uiTitle;
+        document.getElementById('gimmick-hp-bar').style.width = `${Math.max(0, (a.hp / a.maxHp) * 100)}%`;
+        document.getElementById('btn-hit-gimmick').textContent = `${a.btnLabel}（あと${a.hp}）`;
+      },
+
+      spawn(type) {
+        if (this.active) return;
+        this.ensureGroup();
+        const floorY = state.shopLevel === 3 ? 0.35 : (state.shopLevel >= 5 ? 0.32 : (state.shopLevel === 4 ? 0.28 : 0.2));
+        const stockedIds = Object.keys(shelfPositions).filter(id => (state.shelfStock[id] || 0) > 0);
+
+        if (type === 'crow') {
+          if (stockedIds.length === 0) return;
+          const targetId = stockedIds[Math.floor(Math.random() * stockedIds.length)];
+          const g = new THREE.Group();
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.32, 0.55), new THREE.MeshLambertMaterial({ color: 0x1E293B }));
+          const beak = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.24), new THREE.MeshLambertMaterial({ color: 0xFACC15 }));
+          beak.position.set(0, 0, 0.36);
+          const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 0.28), new THREE.MeshLambertMaterial({ color: 0x0F172A }));
+          wingL.position.set(-0.42, 0.05, 0);
+          const wingR = wingL.clone(); wingR.position.x = 0.42;
+          g.add(body, beak, wingL, wingR);
+          g.position.set(-7, 4.2, -1);
+          this.group.add(g);
+          SoundFX.thiefAlarm();
+          const crowHp = hasActiveDecor('scarecrow') ? 1 : 3;
+          showToast(`🐦 くいしんぼうカラスが とんできた！ ${crowHp}かいタップで おいはらおう！`);
+          this.active = {
+            type: 'crow', mesh: g, wingL, wingR, targetId, phase: 'circle', timer: 0, angle: 0,
+            hp: crowHp, maxHp: crowHp, uiTitle: '🐦 くいしんぼうカラス襲来！', btnLabel: '👋 おいはらう'
+          };
+        } else if (type === 'cat') {
+          const g = new THREE.Group();
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.32, 0.52), new THREE.MeshLambertMaterial({ color: 0xFDBA74 }));
+          body.position.y = 0.18;
+          const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.38), new THREE.MeshLambertMaterial({ color: 0xFB923C }));
+          head.position.set(0.36, 0.24, 0.12);
+          const earL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.1), new THREE.MeshLambertMaterial({ color: 0xEA580C }));
+          earL.position.set(0.36, 0.46, 0.24);
+          const earR = earL.clone(); earR.position.z = 0.0;
+          g.add(body, head, earL, earR);
+          g.position.set(0, floorY, 2.35);
+          this.group.add(g);
+          SoundFX.arrive();
+          const catHp = hasActiveDecor('cat_tower') ? 1 : 3;
+          showToast(`🐱 おひるねネコが ねちゃった！ ${catHp}かい なでなで してあげよう！`);
+          this.active = {
+            type: 'cat', mesh: g, timer: 0,
+            hp: catHp, maxHp: catHp, uiTitle: '🐱 おひるねネコで じゅうたい中！', btnLabel: '🤚 なでなで'
+          };
+        } else if (type === 'leaves') {
+          const leafMeshes = [];
+          const leafCols = [0xEA580C, 0xD97706, 0xCA8A04, 0x16A34A];
+          const spots = hasActiveDecor('robot_vac')
+            ? [[-2.2, 0.8], [1.8, 1.4]]
+            : [[-2.2, 0.8], [1.8, 1.4], [-0.6, -0.6], [2.4, -1.2]];
+          spots.forEach(([lx, lz], idx) => {
+            const lm = new THREE.Mesh(
+              new THREE.BoxGeometry(0.55, 0.06, 0.45),
+              new THREE.MeshLambertMaterial({ color: leafCols[idx % leafCols.length] })
+            );
+            lm.position.set(lx, floorY + 0.05, lz);
+            lm.rotation.y = idx * 0.7;
+            lm.userData = { isGimmickLeaf: true };
+            this.group.add(lm);
+            leafMeshes.push(lm);
+          });
+          SoundFX.error();
+          showToast(hasActiveDecor('robot_vac')
+            ? '🍃 おちばが ちらばった！（🧹ロボットそうじきが 2まい 自動でかたづけた！）'
+            : '🍃 突風で おちばが ちらばった！ タップして おそうじ しよう！');
+          this.active = {
+            type: 'leaves', leafMeshes, timer: 0,
+            hp: leafMeshes.length, maxHp: leafMeshes.length, uiTitle: '🍃 おちばが ちらばっているよ！', btnLabel: '🧹 おそうじ'
+          };
+        } else if (type === 'blackout') {
+          SoundFX.error();
+          showToast('⚡ ブレーカーが おちた！ でんきを つけよう！');
+          const boHp = hasActiveDecor('solar_panel') ? 1 : 3;
+          this.active = {
+            type: 'blackout', timer: 0,
+            hp: boHp, maxHp: boHp, uiTitle: '⚡ 停電ちゅう！', btnLabel: '💡 でんきをつける'
+          };
+        } else if (type === 'rival') {
+          const built = buildPersonMesh({ shirt: 0xEF4444, hair: 0x0F172A, pants: 0x1E293B }, false, null);
+          const mega = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.45), new THREE.MeshLambertMaterial({ color: 0xFACC15 }));
+          mega.position.set(0.38, 1.32, 0.35);
+          built.bodyGroup.add(mega);
+          built.group.position.set(3.4, 0, 4.95);
+          built.group.rotation.y = Math.PI;
+          this.group.add(built.group);
+          SoundFX.thiefAlarm();
+          const rivalHp = hasActiveDecor('speaker') ? 3 : 5;
+          showToast(`📢 ライバル店の よびこみ出現！ ${rivalHp}かいタップで 声量しょうぶ！`);
+          this.active = {
+            type: 'rival', mesh: built.group, bodyGroup: built.bodyGroup, timer: 0,
+            hp: rivalHp, maxHp: rivalHp, uiTitle: '📢 ライバル店の よびこみ！', btnLabel: '📣 いらっしゃいませ！'
+          };
+        } else if (type === 'phantom') {
+          if (stockedIds.length === 0) return;
+          // 一番高い高級品を狙う
+          const sorted = stockedIds.slice().sort((a, b) => {
+            const pa = PRODUCTS.find(p => p.id === a);
+            const pb = PRODUCTS.find(p => p.id === b);
+            return (pb ? pb.sellPrice : 0) - (pa ? pa.sellPrice : 0);
+          });
+          const targetId = sorted[0];
+          const built = buildPersonMesh({ shirt: 0xF8FAFC, hair: 0x1E293B, pants: 0x334155 }, true, null);
+          built.group.position.set(-8.5, 0, 4.4);
+          this.group.add(built.group);
+          SoundFX.thiefAlarm();
+          showToast('🕵️ 怪盗ベジタブル出現！ 高い商品をねらってる！ 15かい連打で撃退！');
+          this.active = {
+            type: 'phantom', mesh: built.group, bodyGroup: built.bodyGroup, targetId, stealTimer: 0, walkTime: 0,
+            hp: 15, maxHp: 15, uiTitle: '🕵️ 怪盗ベジタブル！（高級品ねらい）', btnLabel: '👊 連打で撃退！'
+          };
+        } else if (type === 'ufo') {
+          if (stockedIds.length === 0) return;
+          const targetId = stockedIds[Math.floor(Math.random() * stockedIds.length)];
+          const sp = shelfPositions[targetId];
+          const g = new THREE.Group();
+          const saucer = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.28, 1.5), new THREE.MeshLambertMaterial({ color: 0x94A3B8 }));
+          const dome = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.45, 0.85), new THREE.MeshBasicMaterial({ color: 0x38BDF8 }));
+          dome.position.y = 0.32;
+          const beam = new THREE.Mesh(
+            new THREE.BoxGeometry(0.75, 2.8, 0.75),
+            new THREE.MeshBasicMaterial({ color: 0x22D3EE, transparent: true, opacity: 0.35 })
+          );
+          beam.position.y = -1.55;
+          g.add(saucer, dome, beam);
+          g.position.set(sp.x, 3.6, sp.z);
+          this.group.add(g);
+          SoundFX.thiefAlarm();
+          const ufoHp = hasActiveDecor('space_antenna') ? 6 : 12;
+          showToast(`🛸 いたずらUFOが やさいを すいあげてる！ ${ufoHp}かいタップで撃退！`);
+          this.active = {
+            type: 'ufo', mesh: g, targetId, abductTimer: 0, timer: 0,
+            hp: ufoHp, maxHp: ufoHp, uiTitle: '🛸 いたずらUFO すいこみ中！', btnLabel: '⚡ UFOを おいはらう！'
+          };
+        }
+        this.updateUI();
+        updateShopStatusMessage();
+      },
+
+      hitActive(leafMesh = null) {
+        if (!this.active) return;
+        const a = this.active;
+        a.hp -= 1;
+        SoundFX.thiefHit();
+
+        if (a.type === 'leaves') {
+          const targetLeaf = leafMesh && a.leafMeshes.includes(leafMesh) ? leafMesh : a.leafMeshes[0];
+          if (targetLeaf) {
+            spawnHappyEffects(targetLeaf.position, 4, 0.3);
+            this.group.remove(targetLeaf);
+            a.leafMeshes = a.leafMeshes.filter(x => x !== targetLeaf);
+          }
+        } else if (a.mesh) {
+          spawnHappyEffects(a.mesh.position, 4, 0.8);
+        }
+
+        if (a.hp <= 0) {
+          SoundFX.thiefDefeat();
+          if (a.type === 'crow') showToast('🐦 カラスを おいはらったよ！');
+          else if (a.type === 'cat') showToast('🐱 ネコが ごきげんで どいてくれたよ♪');
+          else if (a.type === 'leaves') showToast('✨ おみせが ピカピカに なったよ！');
+          else if (a.type === 'blackout') showToast('💡 でんきが ついたよ！ レジも つかえるよ！');
+          else if (a.type === 'rival') showToast('📣 声量しょうぶに 勝って おいはらったよ！');
+          else if (a.type === 'phantom') {
+            state.money += 50;
+            state.dayStats.sales += 50;
+            updateHUD();
+            showToast('🕵️ 怪盗ベジタブル撃退！ 落としたコイン +50えん GET！');
+          } else if (a.type === 'ufo') showToast('🛸 UFOを うちゅうへ おいはらったよ！');
+          this.clear();
+          updateShopStatusMessage();
+          return;
+        }
+        this.updateUI();
+      },
+
+      handleTap(clientX, clientY) {
+        if (!this.active || this.active.type === 'blackout') return false;
+        const a = this.active;
+        if (a.type === 'leaves' && a.leafMeshes.length > 0) {
+          const hits = getRayHits(clientX, clientY, a.leafMeshes);
+          if (hits.length > 0) {
+            this.hitActive(hits[0].object);
+            return true;
+          }
+        } else if (a.mesh) {
+          const hits = getRayHits(clientX, clientY, a.mesh.children);
+          if (hits.length > 0) {
+            this.hitActive();
+            return true;
+          }
+        }
+        return false;
+      },
+
+      update(dt, time, floorY) {
+        // 予定時間に達したらギミックを発動（同時に1つだけ）
+        if (!this.active && !activeThief) {
+          for (let i = 0; i < this.plannedQueue.length; i++) {
+            const ev = this.plannedQueue[i];
+            if (!ev.spawned && dayElapsedTime >= ev.time) {
+              ev.spawned = true;
+              this.spawn(ev.type);
+              break;
+            }
+          }
+        }
+        if (!this.active) return;
+        const a = this.active;
+        a.timer = (a.timer || 0) + dt;
+
+        if (a.type === 'crow') {
+          a.wingL.rotation.z = Math.sin(time * 0.025) * 0.6;
+          a.wingR.rotation.z = -Math.sin(time * 0.025) * 0.6;
+          const sp = shelfPositions[a.targetId];
+          if (!sp) { this.clear(); return; }
+          if (a.phase === 'circle') {
+            a.angle += dt * 2.4;
+            a.mesh.position.set(sp.x + Math.cos(a.angle) * 2.2, 3.6 + Math.sin(a.timer * 4) * 0.25, sp.z + Math.sin(a.angle) * 2.2);
+            a.mesh.rotation.y = -a.angle;
+            if (a.timer >= 3.2) { a.phase = 'swoop'; a.timer = 0; }
+          } else {
+            a.mesh.position.x += (sp.x - a.mesh.position.x) * Math.min(1, dt * 3.5);
+            a.mesh.position.z += (sp.z - a.mesh.position.z) * Math.min(1, dt * 3.5);
+            a.mesh.position.y += ((floorY + 1.1) - a.mesh.position.y) * Math.min(1, dt * 3.5);
+            if (Math.hypot(sp.x - a.mesh.position.x, sp.z - a.mesh.position.z) < 0.35 && a.mesh.position.y < floorY + 1.45) {
+              if ((state.shelfStock[a.targetId] || 0) > 0) {
+                state.shelfStock[a.targetId] -= 1;
+                state.dayStats.stolenCount += 1;
+                SoundFX.error();
+                updateShelves3D();
+                renderRestockBar();
+                showToast('🐦 カラスに 1こ くわえて 逃げられた！');
+              }
+              this.clear();
+            }
+          }
+        } else if (a.type === 'cat') {
+          a.mesh.scale.y = 1 + Math.sin(time * 0.004) * 0.06;
+        } else if (a.type === 'rival') {
+          a.bodyGroup.position.y = Math.abs(Math.sin(time * 0.014)) * 0.14;
+        } else if (a.type === 'phantom') {
+          const sp = shelfPositions[a.targetId];
+          if (!sp || (state.shelfStock[a.targetId] || 0) <= 0) {
+            const stockedIds = Object.keys(shelfPositions).filter(id => (state.shelfStock[id] || 0) > 0);
+            if (stockedIds.length === 0) { this.clear(); return; }
+            a.targetId = stockedIds[0];
+          } else {
+            const dx = sp.standX - a.mesh.position.x;
+            const dz = sp.standZ - a.mesh.position.z;
+            const dist = Math.hypot(dx, dz);
+            a.mesh.position.y = a.mesh.position.z < 3.1 ? floorY : 0;
+            if (dist > 0.22) {
+              a.mesh.position.x += (dx / dist) * 4.8 * dt;
+              a.mesh.position.z += (dz / dist) * 4.8 * dt;
+              a.mesh.rotation.y = Math.atan2(dx, dz);
+              a.bodyGroup.position.y = Math.abs(Math.sin(time * 0.02)) * 0.1;
+            } else {
+              a.stealTimer += dt;
+              if (a.stealTimer >= 1.1) {
+                a.stealTimer = 0;
+                if ((state.shelfStock[a.targetId] || 0) > 0) {
+                  state.shelfStock[a.targetId] -= 1;
+                  state.dayStats.stolenCount += 1;
+                  SoundFX.error();
+                  updateShelves3D();
+                  renderRestockBar();
+                  showToast('🕵️ 怪盗ベジタブルに 高級品を ぬすまれた！');
+                }
+              }
+            }
+          }
+        } else if (a.type === 'ufo') {
+          a.mesh.rotation.y += dt * 2.5;
+          a.mesh.position.y = 3.55 + Math.sin(time * 0.008) * 0.18;
+          a.abductTimer += dt;
+          if (a.abductTimer >= 2.2) {
+            a.abductTimer = 0;
+            if ((state.shelfStock[a.targetId] || 0) > 0) {
+              state.shelfStock[a.targetId] -= 1;
+              state.dayStats.stolenCount += 1;
+              SoundFX.error();
+              updateShelves3D();
+              renderRestockBar();
+              showToast('🛸 UFOに やさいを 1こ すいあげられた！');
+            } else {
+              const stockedIds = Object.keys(shelfPositions).filter(id => (state.shelfStock[id] || 0) > 0);
+              if (stockedIds.length === 0) { this.clear(); return; }
+              a.targetId = stockedIds[Math.floor(Math.random() * stockedIds.length)];
+              const sp = shelfPositions[a.targetId];
+              a.mesh.position.x = sp.x;
+              a.mesh.position.z = sp.z;
+            }
+          }
+        }
+      }
+    };
 
     /* =========================================================================
        5. 店舗陳列（しなだし）＆ 複数お客さんの店内回遊システム
@@ -2805,24 +4205,46 @@
       { shirt: 0x14B8A6, hair: 0x292524, pants: 0x713F12 }
     ];
 
-    function buildPersonMesh(palette, isRich = false) {
+    function buildPersonMesh(palette, isRich = false, maniaConfig = null, specialRole = null) {
       const group = new THREE.Group();
       const bodyGroup = new THREE.Group();
 
       const torso = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.64, 0.4), new THREE.MeshLambertMaterial({ color: palette.shirt }));
       torso.position.y = 0.86;
+      const faceTex = specialRole === 'king'
+        ? Textures.kingFace
+        : (specialRole === 'alien'
+          ? Textures.alienFace
+          : (isRich
+            ? Textures.richFace
+            : (maniaConfig && Textures.maniaFaces[maniaConfig.id] ? Textures.maniaFaces[maniaConfig.id] : Textures.customerFace)));
       const headMats = [
         new THREE.MeshLambertMaterial({ color: palette.hair }),
         new THREE.MeshLambertMaterial({ color: palette.hair }),
         new THREE.MeshLambertMaterial({ color: palette.hair }),
         new THREE.MeshLambertMaterial({ color: 0xFFE0BD }),
-        new THREE.MeshLambertMaterial({ map: isRich ? Textures.richFace : Textures.customerFace }),
+        new THREE.MeshLambertMaterial({ map: faceTex }),
         new THREE.MeshLambertMaterial({ color: palette.hair })
       ];
       const head = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.56, 0.56), headMats);
       head.position.y = 1.5;
 
-      if (isRich) {
+      if (specialRole === 'king') {
+        const crown = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.34, 0.62), new THREE.MeshLambertMaterial({ color: 0xFACC15 }));
+        crown.position.y = 1.96;
+        const gem = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.1), new THREE.MeshBasicMaterial({ color: 0xEF4444 }));
+        gem.position.set(0, 1.98, 0.32);
+        const cape = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.72, 0.12), new THREE.MeshLambertMaterial({ color: 0xDC2626 }));
+        cape.position.set(0, 0.84, -0.26);
+        bodyGroup.add(crown, gem, cape);
+      } else if (specialRole === 'alien') {
+        const antL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.32, 0.08), new THREE.MeshBasicMaterial({ color: 0x4ADE80 }));
+        antL.position.set(-0.18, 1.94, 0);
+        const antR = antL.clone(); antR.position.x = 0.18;
+        const ufoRing = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.12, 0.9), new THREE.MeshBasicMaterial({ color: 0x38BDF8 }));
+        ufoRing.position.y = 2.22;
+        bodyGroup.add(antL, antR, ufoRing);
+      } else if (isRich) {
         const hatBrim = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.08, 0.76), new THREE.MeshLambertMaterial({ color: 0x0F172A }));
         hatBrim.position.y = 1.8;
         const hatTop = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.42, 0.52), new THREE.MeshLambertMaterial({ color: 0x0F172A }));
@@ -2830,6 +4252,48 @@
         const hatRibbon = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.1, 0.54), new THREE.MeshLambertMaterial({ color: 0xFACC15 }));
         hatRibbon.position.y = 1.88;
         bodyGroup.add(hatBrim, hatTop, hatRibbon);
+      } else if (maniaConfig) {
+        if (maniaConfig.id === 'moyashi_mania') {
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.14, 0.62), new THREE.MeshLambertMaterial({ color: 0x16A34A }));
+          cap.position.y = 1.83;
+          const stem = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.34, 0.1), new THREE.MeshLambertMaterial({ color: 0xF5F5DC }));
+          stem.position.y = 2.06;
+          const bean = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.18), new THREE.MeshLambertMaterial({ color: 0xFACC15 }));
+          bean.position.set(0.05, 2.24, 0);
+          bodyGroup.add(cap, stem, bean);
+        } else if (maniaConfig.id === 'tamanegi_mania') {
+          const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.28, 0.64), new THREE.MeshLambertMaterial({ color: 0xF59E0B }));
+          bulb.position.y = 1.9;
+          const tip = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.24, 0.2), new THREE.MeshLambertMaterial({ color: 0x92400E }));
+          tip.position.y = 2.15;
+          bodyGroup.add(bulb, tip);
+        } else if (maniaConfig.id === 'nasu_mania') {
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.14, 0.64), new THREE.MeshLambertMaterial({ color: 0x16A34A }));
+          cap.position.y = 1.83;
+          const top = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.36, 0.46), new THREE.MeshLambertMaterial({ color: 0x6B21A8 }));
+          top.position.y = 2.08;
+          const stem = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.12), new THREE.MeshLambertMaterial({ color: 0x15803D }));
+          stem.position.y = 2.3;
+          bodyGroup.add(cap, top, stem);
+        } else if (maniaConfig.id === 'kabocha_mania') {
+          const pump = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.32, 0.68), new THREE.MeshLambertMaterial({ color: 0xEA580C }));
+          pump.position.y = 1.92;
+          const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.14, 0.24), new THREE.MeshLambertMaterial({ color: 0x15803D }));
+          stripe.position.y = 1.92;
+          const stem = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, 0.14), new THREE.MeshLambertMaterial({ color: 0x78350F }));
+          stem.position.y = 2.16;
+          bodyGroup.add(pump, stripe, stem);
+        } else if (maniaConfig.id === 'kinoko_mania') {
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.32, 0.78), new THREE.MeshLambertMaterial({ color: 0x92400E }));
+          cap.position.y = 1.96;
+          bodyGroup.add(cap);
+        } else if (maniaConfig.id === 'melon_alien') {
+          const dome = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.32, 0.66), new THREE.MeshLambertMaterial({ color: 0x4ADE80 }));
+          dome.position.y = 1.94;
+          const crown = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.32), new THREE.MeshBasicMaterial({ color: 0xFACC15 }));
+          crown.position.y = 2.18;
+          bodyGroup.add(dome, crown);
+        }
       }
 
       const armGeo = new THREE.BoxGeometry(0.16, 0.46, 0.16);
@@ -2857,16 +4321,44 @@
       const laneZ = fromLeft ? (5.8 + Math.random() * 0.6) : (7.1 + Math.random() * 0.6);
       const startX = initialX !== null ? initialX : (fromLeft ? -17.5 : 17.5);
 
+      let specialRole = null;
+      if (state.phase === 'open') {
+        const alienChance = hasActiveDecor('space_antenna') ? 0.22 : 0.08;
+        const kingChance = hasActiveDecor('red_carpet') ? 0.25 : 0.10;
+        if (state.secret3Unlocked && !alienSpawnedToday && Math.random() < alienChance) {
+          specialRole = 'alien';
+          alienSpawnedToday = true;
+        } else if (state.secret2Unlocked && !kingSpawnedToday && Math.random() < kingChance) {
+          specialRole = 'king';
+          kingSpawnedToday = true;
+        }
+      }
+
       const baseRichChance = state.shopLevel >= 5 ? 0.08 : 0.03;
       const richChance = hasActiveDecor('fountain') ? baseRichChance + 0.06 : baseRichChance;
-      const isRich = state.secretUnlocked && !richSpawnedToday && state.phase === 'open' && Math.random() < richChance;
+      const isRich = !specialRole && state.secretUnlocked && !richSpawnedToday && state.phase === 'open' && Math.random() < richChance;
       if (isRich) richSpawnedToday = true;
 
-      const palette = isRich
-        ? { shirt: 0x1E293B, hair: 0xFACC15, pants: 0x0F172A }
-        : CUSTOMER_PALETTES[Math.floor(Math.random() * CUSTOMER_PALETTES.length)];
+      let maniaConfig = null;
+      if (!specialRole && !isRich && state.phase === 'open' && plannedManiaToday && !maniaSpawnedToday) {
+        const targetTotal = (state.stock[plannedManiaToday.productId] || 0) + (state.shelfStock[plannedManiaToday.productId] || 0);
+        if (targetTotal > 0) {
+          maniaConfig = plannedManiaToday;
+          maniaSpawnedToday = true;
+        }
+      }
 
-      const built = buildPersonMesh(palette, isRich);
+      const palette = specialRole === 'king'
+        ? { shirt: 0xDC2626, hair: 0xFFFFFF, pants: 0x7E22CE }
+        : (specialRole === 'alien'
+          ? { shirt: 0x38BDF8, hair: 0x4ADE80, pants: 0x1E1B4B }
+          : (isRich
+            ? { shirt: 0x1E293B, hair: 0xFACC15, pants: 0x0F172A }
+            : (maniaConfig
+              ? maniaConfig.palette
+              : CUSTOMER_PALETTES[Math.floor(Math.random() * CUSTOMER_PALETTES.length)])));
+
+      const built = buildPersonMesh(palette, isRich, maniaConfig, specialRole);
       built.group.position.set(startX, 0, laneZ);
       built.group.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
       scene.add(built.group);
@@ -2881,8 +4373,10 @@
         rightLeg: built.rightLeg,
         palette,
         isRich,
+        specialRole,
+        maniaConfig,
         dir,
-        speed: (isRich ? 2.1 : 2.3 + Math.random() * 0.9),
+        speed: (isRich || specialRole === 'king' ? 2.1 : (maniaConfig || specialRole === 'alien' ? 2.8 : 2.3 + Math.random() * 0.9)),
         walkTime: Math.random() * 10,
         enterX: (Math.random() - 0.5) * 4.4,
         checkedEnter: initialX !== null && Math.abs(initialX) < 3.0
@@ -2897,19 +4391,72 @@
 
     function convertPedestrianToCustomer(ped) {
       state.dayStats.customersSpawned += 1;
-      const desiredIds = generateDesiredShoppingList(ped.isRich);
+      const mania = ped.maniaConfig || null;
+      const specialRole = ped.specialRole || null;
+      const desiredIds = mania ? [mania.productId] : generateDesiredShoppingList(ped.isRich, specialRole);
 
-      if (ped.isRich) {
-        showToast('👑 おかねもちが おみせに 入ってきた！ 最大30こ まとめがい チャンス！');
+      if (specialRole === 'alien') {
+        showSpecialCharacterNotice({
+          badge: '🛸 ぎんが ちょうレア とうじょう！ 🛸',
+          icon: '👽',
+          title: 'うちゅうじん',
+          desc: 'うちゅう野菜を 大量買い！ おかいけいで 宇宙チップ +300えん！',
+          gradientClass: 'bg-gradient-to-br from-[#E0F2FE] via-[#F3E8FF] to-[#38BDF8]',
+          borderColor: '#0284C7',
+          flashColor: '#38BDF8',
+          pos: ped.mesh.position
+        });
+      } else if (specialRole === 'king') {
+        showSpecialCharacterNotice({
+          badge: '👑 でんせつ ＶＩＰ とうじょう！ 👑',
+          icon: '🤴',
+          title: 'おうさま',
+          desc: 'でんせつフルーツを 大量買い！ 1発おつりで 王様チップ +50〜100えん！',
+          gradientClass: 'bg-gradient-to-br from-[#FEF08A] via-[#FEE2E2] to-[#FACC15]',
+          borderColor: '#DC2626',
+          flashColor: '#FACC15',
+          pos: ped.mesh.position
+        });
+      } else if (ped.isRich) {
+        showSpecialCharacterNotice({
+          badge: '👑 ちょうレア ＶＩＰ とうじょう！ 👑',
+          icon: '🎩',
+          title: 'おかねもち ＶＩＰ',
+          desc: '最大30こ まとめがい チャンス！ たなを まんたんに しよう！',
+          gradientClass: 'bg-gradient-to-br from-[#F3E8FF] via-[#FEF9C3] to-[#FACC15]',
+          borderColor: '#7E22CE',
+          flashColor: '#FDE047',
+          pos: ped.mesh.position
+        });
+      } else if (mania) {
+        const targetProd = PRODUCTS.find(p => p.id === mania.productId);
+        const prodName = targetProd ? targetProd.name : '';
+        showSpecialCharacterNotice({
+          badge: '⚡ とくしゅキャラ とうじょう！ ⚡',
+          icon: mania.icon,
+          title: `「${mania.name}」`,
+          desc: `たな＆おくの ${prodName}を ぜんぶ 買いしめに きたぞ！`,
+          gradientClass: 'bg-gradient-to-br from-[#FEF08A] via-[#FFFDF5] to-[#FDBA74]',
+          borderColor: mania.bubbleBorder,
+          flashColor: mania.bubbleBg,
+          pos: ped.mesh.position
+        });
       }
 
+      const initialBubbleTex = specialRole === 'king'
+        ? BubbleTextures.king
+        : (specialRole === 'alien'
+          ? BubbleTextures.alien
+          : (mania
+            ? (BubbleTextures[mania.id] || BubbleTextures[mania.productId])
+            : (BubbleTextures[desiredIds[0]] || BubbleTextures.confused)));
       const bubbleMat = new THREE.SpriteMaterial({
-        map: BubbleTextures[desiredIds[0]] || BubbleTextures.confused,
+        map: initialBubbleTex,
         transparent: true
       });
       const bubbleSprite = new THREE.Sprite(bubbleMat);
       bubbleSprite.scale.set(1.05, 1.05, 1);
-      bubbleSprite.position.set(0, ped.isRich ? 2.75 : 2.48, 0);
+      bubbleSprite.position.set(0, (ped.isRich || mania || specialRole) ? 2.8 : 2.48, 0);
       ped.mesh.add(bubbleSprite);
 
       const cust = {
@@ -2922,6 +4469,8 @@
         leftLeg: ped.leftLeg,
         rightLeg: ped.rightLeg,
         isRich: ped.isRich,
+        specialRole,
+        maniaConfig: mania,
         state: 'entering',
         desiredIds,
         desiredIndex: 0,
@@ -2966,7 +4515,11 @@
             state.dayStats.customersSpawned < state.dayStats.maxCustomers &&
             customers.length < maxSimultaneous
           ) {
-            const enterProb = ped.isRich ? 0.95 : (state.isFeverDay ? 0.78 : 0.58);
+            const maniaTargetAvail = ped.maniaConfig
+              ? ((state.stock[ped.maniaConfig.productId] || 0) + (state.shelfStock[ped.maniaConfig.productId] || 0) > 0)
+              : false;
+            const baseEnterProb = (ped.isRich || ped.specialRole) ? 0.96 : (ped.maniaConfig ? (maniaTargetAvail ? 1.0 : 0) : (state.isFeverDay ? 0.78 : 0.58));
+            const enterProb = (ped.isRich || ped.specialRole || ped.maniaConfig) ? baseEnterProb : baseEnterProb * Gimmicks.getEntryRateMultiplier();
             if (Math.random() < enterProb) {
               pedestrians.splice(i, 1);
               convertPedestrianToCustomer(ped);
@@ -3012,6 +4565,7 @@
       if (thiefUi) thiefUi.classList.add('hidden');
       const mouseUi = document.getElementById('mouse-alert-ui');
       if (mouseUi) mouseUi.classList.add('hidden');
+      Gimmicks.clear();
     }
 
     /* --- ねずみの出現・5回タップ退治システム --- */
@@ -3399,13 +4953,17 @@
       }
     }
 
-    function generateDesiredShoppingList(isRich = false) {
+    function generateDesiredShoppingList(isRich = false, specialRole = null) {
       const activeIds = getActiveShelfProducts();
       const unlocked = activeIds.map(id => PRODUCTS.find(p => p.id === id)).filter(Boolean);
       let count = 1;
       const r = Math.random();
 
-      if (isRich) {
+      if (specialRole === 'alien') {
+        count = 18 + Math.floor(Math.random() * 15);
+      } else if (specialRole === 'king') {
+        count = 12 + Math.floor(Math.random() * 10);
+      } else if (isRich) {
         count = 15 + Math.floor(Math.random() * 16);
       } else if (state.isFeverDay) {
         if (r < 0.18) count = 10;
@@ -3436,6 +4994,20 @@
       const finalCount = hasBasket && Math.random() < 0.65 ? count + 1 : count;
 
       for (let i = 0; i < finalCount; i++) {
+        if (specialRole === 'alien' && Math.random() < 0.7) {
+          const spaceItems = unlocked.filter(p => p.secretTier === 3 || p.secret);
+          if (spaceItems.length > 0) {
+            list.push(spaceItems[Math.floor(Math.random() * spaceItems.length)].id);
+            continue;
+          }
+        }
+        if (specialRole === 'king' && Math.random() < 0.7) {
+          const legendItems = unlocked.filter(p => p.secretTier === 2 || p.secret);
+          if (legendItems.length > 0) {
+            list.push(legendItems[Math.floor(Math.random() * legendItems.length)].id);
+            continue;
+          }
+        }
         if (isRich && Math.random() < 0.6) {
           const secrets = unlocked.filter(p => p.secret);
           if (secrets.length > 0) {
@@ -3568,7 +5140,7 @@
           cust.targetProductId = pid;
           cust.targetPos = { x: sp.standX, z: sp.standZ };
           cust.state = 'moving_to_shelf';
-          setCustomerBubble(cust, pid);
+          setCustomerBubble(cust, cust.maniaConfig ? cust.maniaConfig.id : pid);
           return;
         }
       }
@@ -3644,10 +5216,14 @@
         const nextTen = Math.ceil((total + 1) / 10) * 10;
         if (nextTen !== nextHundred && nextTen < 500) candidates.push({ total: nextTen, coins: makeCoinsFromAmount(nextTen) });
       } else {
+        const nextThousand = Math.ceil((total + 1) / 1000) * 1000;
+        if (state.secret2Unlocked || total >= 800) {
+          candidates.push({ total: nextThousand, coins: makeCoinsFromAmount(nextThousand) });
+        }
         const nextFiveHundred = Math.ceil((total + 1) / 500) * 500;
-        candidates.push({ total: nextFiveHundred, coins: makeCoinsFromAmount(nextFiveHundred) });
+        if (nextFiveHundred !== nextThousand) candidates.push({ total: nextFiveHundred, coins: makeCoinsFromAmount(nextFiveHundred) });
         const nextHundred = Math.ceil((total + 1) / 100) * 100;
-        if (nextHundred !== nextFiveHundred) candidates.push({ total: nextHundred, coins: makeCoinsFromAmount(nextHundred) });
+        if (nextHundred !== nextFiveHundred && nextHundred !== nextThousand) candidates.push({ total: nextHundred, coins: makeCoinsFromAmount(nextHundred) });
       }
 
       if (total % 5 !== 0) {
@@ -3665,6 +5241,9 @@
     function makeCoinsFromAmount(amount) {
       const coins = [];
       let rem = amount;
+      if (state.secret2Unlocked || amount >= 1000) {
+        while (rem >= 1000) { coins.push(1000); rem -= 1000; }
+      }
       while (rem >= 500) { coins.push(500); rem -= 500; }
       while (rem >= 100) { coins.push(100); rem -= 100; }
       while (rem >= 50)  { coins.push(50);  rem -= 50; }
@@ -3687,7 +5266,8 @@
         price: total,
         paidTotal: payment.total,
         paidCoins: payment.coins,
-        hadMistake: false
+        hadMistake: false,
+        specialRole: cust.specialRole || null
       };
 
       SoundFX.arrive();
@@ -3701,9 +5281,15 @@
         iconsWrap.appendChild(img);
       });
 
-      const namesText = items.length === 1
-        ? `「${items[0].name} を 1こ ください！」`
-        : `${cust.isRich ? '👑「ぜんぶ 買おう！ ' : '「'}${items[0].name} など ${items.length}こ ください！」`;
+      const namesText = cust.specialRole === 'alien'
+        ? `👽 うちゅうじん「チキュウの やさい ${items.length}こ ください！」`
+        : (cust.specialRole === 'king'
+          ? `🤴 おうさま「よき品じゃ！ ${items.length}こ 買いとろう！」`
+          : (cust.maniaConfig
+            ? `${cust.maniaConfig.icon} ${cust.maniaConfig.name}「${items[0].name} ぜんぶ ください！（${items.length}こ）」`
+            : (items.length === 1
+              ? `「${items[0].name} を 1こ ください！」`
+              : `${cust.isRich ? '👑「ぜんぶ 買おう！ ' : '「'}${items[0].name} など ${items.length}こ ください！」`)));
 
       document.getElementById('bubble-text').textContent = namesText;
       document.getElementById('bubble-price').textContent = `ごうけい：${total}えん`;
@@ -3712,6 +5298,11 @@
     }
 
     function openRegisterModal() {
+      if (Gimmicks.isBlackout()) {
+        SoundFX.error();
+        showToast('⚡ 停電ちゅう！ まず「でんきをつける」ボタンを おしてね！');
+        return;
+      }
       const frontCust = registerQueue[0];
       if (!frontCust || frontCust.state !== 'waiting_register' || !frontCust.order) return;
       SoundFX.click();
@@ -3724,16 +5315,26 @@
       const { items, price, paidTotal, paidCoins } = state.currentOrder;
       const itemsListEl = document.getElementById('reg-items-list');
       itemsListEl.innerHTML = '';
+      const groupedItems = [];
+      const groupMap = {};
       items.forEach(p => {
+        if (!groupMap[p.id]) {
+          groupMap[p.id] = { prod: p, count: 0 };
+          groupedItems.push(groupMap[p.id]);
+        }
+        groupMap[p.id].count += 1;
+      });
+      groupedItems.forEach(({ prod: p, count }) => {
         const effSell = getEffectiveSellPrice(p);
+        const subtotal = effSell * count;
         const row = document.createElement('div');
         row.className = 'flex items-center justify-between gap-1 text-xs font-extrabold text-[#5C3A21]';
         row.innerHTML = `
           <div class="flex items-center gap-1.5 min-w-0">
             <img src="${iconUrls[p.id]}" class="w-6 h-6 pixel-art bg-white rounded border border-[#5C3A21]">
-            <span class="truncate">${p.name}</span>
+            <span class="truncate">${p.name}${count > 1 ? ` ×${count}` : ''}</span>
           </div>
-          <span class="text-[#DC2626] shrink-0">${effSell}えん</span>
+          <span class="text-[#DC2626] shrink-0">${subtotal}えん</span>
         `;
         itemsListEl.appendChild(row);
       });
@@ -3750,6 +5351,17 @@
         coin.textContent = val;
         paidWrap.appendChild(coin);
       });
+
+      const btn1000 = document.getElementById('btn-coin-1000');
+      if (btn1000) {
+        if (state.secret2Unlocked || paidTotal >= 1000) {
+          btn1000.classList.remove('hidden');
+          btn1000.classList.add('flex');
+        } else {
+          btn1000.classList.add('hidden');
+          btn1000.classList.remove('flex');
+        }
+      }
 
       document.getElementById('reg-hint').classList.add('hidden');
       document.getElementById('order-bubble').classList.add('hidden');
@@ -3796,10 +5408,15 @@
     }
 
     function spawnHappyEffects(pos, count = 8, heightOffset = 1.6) {
+      if (!sharedEffectGeo) sharedEffectGeo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
       const colors = [0xFDE047, 0xFB7185, 0x4ADE80, 0x38BDF8];
       for (let i = 0; i < count; i++) {
+        if (floatingEffects.length >= 40) {
+          const oldest = floatingEffects.shift();
+          if (oldest) scene.remove(oldest.mesh);
+        }
         const mesh = new THREE.Mesh(
-          new THREE.BoxGeometry(0.18, 0.18, 0.18),
+          sharedEffectGeo,
           new THREE.MeshBasicMaterial({ color: colors[i % colors.length] })
         );
         mesh.position.set(
@@ -3832,6 +5449,223 @@
         spawnHappyEffects(new THREE.Vector3((Math.random() - 0.5) * 8, 1.5, (Math.random() - 0.5) * 4), 1, 0.5);
       }
     }
+    function triggerScreenFlash(color = '#FFFFFF') {
+      const el = document.getElementById('screen-flash');
+      if (!el) return;
+      el.style.backgroundColor = color;
+      el.classList.remove('hidden', 'animate-flash');
+      void el.offsetWidth;
+      el.classList.add('animate-flash');
+      clearTimeout(triggerScreenFlash._timer);
+      triggerScreenFlash._timer = setTimeout(() => {
+        el.classList.add('hidden');
+        el.classList.remove('animate-flash');
+      }, 720);
+    }
+
+    function spawnConfettiShower(count = 45) {
+      const container = document.getElementById('confetti-container');
+      if (!container) return;
+      const capped = Math.min(count, Math.max(0, 50 - container.children.length));
+      const colors = ['#FACC15', '#EF4444', '#38BDF8', '#4ADE80', '#F472B6', '#A855F7', '#FB923C'];
+      for (let i = 0; i < capped; i++) {
+        const p = document.createElement('div');
+        p.className = 'confetti-piece';
+        const size = 8 + Math.random() * 9;
+        p.style.width = `${size}px`;
+        p.style.height = `${size * (0.55 + Math.random() * 0.7)}px`;
+        p.style.left = `${Math.random() * 100}vw`;
+        p.style.backgroundColor = colors[i % colors.length];
+        const dur = 1.8 + Math.random() * 1.5;
+        const delay = Math.random() * 0.45;
+        p.style.animationDuration = `${dur}s`;
+        p.style.animationDelay = `${delay}s`;
+        container.appendChild(p);
+        setTimeout(() => p.remove(), (dur + delay) * 1000 + 100);
+      }
+    }
+
+    function showSpecialCharacterNotice({ badge, icon, title, desc, gradientClass, borderColor, flashColor, pos }) {
+      SoundFX.specialAppear();
+      triggerScreenFlash(flashColor || '#FEF08A');
+      spawnConfettiShower(42);
+      if (pos) {
+        for (let i = 0; i < 18; i++) {
+          spawnHappyEffects(pos, 1, 1.4);
+        }
+      }
+
+      const wrap = document.getElementById('special-char-banner');
+      const card = document.getElementById('special-char-card');
+      document.getElementById('special-char-badge').textContent = badge || '🌟 とくしゅキャラ とうじょう！ 🌟';
+      document.getElementById('special-char-icon').textContent = icon || '✨';
+      document.getElementById('special-char-title').textContent = title || '';
+      document.getElementById('special-char-desc').textContent = desc || '';
+
+      card.className = `relative pixel-panel glow-pulse animate-cutin px-5 py-4 text-center max-w-md w-full border-4 ${gradientClass || 'bg-gradient-to-br from-[#FEF08A] via-[#FFFDF5] to-[#FDBA74]'}`;
+      card.style.borderColor = borderColor || '#9A3412';
+
+      wrap.classList.remove('hidden');
+      wrap.classList.add('flex');
+      clearTimeout(showSpecialCharacterNotice._timer);
+      showSpecialCharacterNotice._timer = setTimeout(() => {
+        wrap.classList.add('hidden');
+        wrap.classList.remove('flex');
+      }, 3100);
+    }
+
+
+    function showGoalClearCelebration(days, playSec, isNewRecord, rank) {
+      SoundFX.grandClear();
+
+      // 3連続フラッシュ＆大量紙吹雪＆3D打ち上げ花火の超ド派手演出
+      triggerScreenFlash('#FEF08A');
+      setTimeout(() => triggerScreenFlash('#F472B6'), 380);
+      setTimeout(() => triggerScreenFlash('#38BDF8'), 760);
+
+      spawnConfettiShower(50);
+      setTimeout(() => spawnConfettiShower(45), 550);
+      setTimeout(() => spawnConfettiShower(45), 1100);
+
+      const fireBurst = () => {
+        const cx = (Math.random() - 0.5) * 11;
+        const cz = (Math.random() - 0.5) * 6;
+        spawnHappyEffects(new THREE.Vector3(cx, 2.2, cz), 10, 0.5);
+      };
+      for (let k = 0; k < 5; k++) {
+        setTimeout(fireBurst, k * 280);
+      }
+
+      document.getElementById('goal-clear-days').textContent = `${days}にち で ゴール！`;
+      document.getElementById('goal-clear-meta').textContent =
+        `プレイ時間：${formatPlayTime(playSec)} ／ セーブ ${currentSlot}（歴代 ${rank}い）`;
+
+      const nrBadge = document.getElementById('goal-new-record-badge');
+      if (nrBadge) {
+        if (isNewRecord) nrBadge.classList.remove('hidden');
+        else nrBadge.classList.add('hidden');
+      }
+
+      const ov = document.getElementById('goal-clear-overlay');
+      if (ov) {
+        ov.classList.remove('hidden');
+        ov.classList.add('flex');
+      }
+    }
+
+    function openRecordsModal() {
+      SoundFX.click();
+      const records = loadRecords();
+      const banner = document.getElementById('records-best-banner');
+      const list = document.getElementById('records-list');
+
+      if (records.length === 0) {
+        banner.innerHTML = `<div class="text-xs sm:text-sm font-extrabold text-[#92400E]">🏁 まだ 100まんえん 達成きろくが ないよ！</div>`;
+        list.innerHTML = `
+          <div class="text-center py-8 space-y-2">
+            <div class="text-4xl">🏆</div>
+            <p class="text-sm font-extrabold text-[#5C3A21]">100まんえん を めざそう！</p>
+            <p class="text-xs font-bold text-[#78350F]">ゴールすると「何日で達成したか」が<br>ここに タイムアタック記録として のこるよ！</p>
+          </div>
+        `;
+      } else {
+        const best = records[0];
+        banner.innerHTML = `
+          <div class="text-[11px] font-extrabold text-[#B45309]">👑 さいそく ベストきろく（全 ${records.length}かい 達成）</div>
+          <div class="text-xl sm:text-2xl font-extrabold text-[#DC2626] mt-0.5">${best.days}にち クリア！</div>
+          <div class="text-[11px] font-bold text-[#78350F]">プレイ時間 ${formatPlayTime(best.playSeconds)} ／ ${best.dateText || ''}</div>
+        `;
+        list.innerHTML = '';
+        records.forEach((r, idx) => {
+          const rankIcon = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `${idx + 1}い`));
+          const card = document.createElement('div');
+          card.className = `flex items-center justify-between gap-2 rounded-2xl p-2.5 border-2 ${
+            idx === 0 ? 'bg-[#FEF9C3] border-[#EAB308]' : 'bg-[#FFFDF5] border-[#D6B88D]'
+          }`;
+          card.innerHTML = `
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-9 h-9 rounded-xl bg-white border-2 border-[#5C3A21] flex items-center justify-center text-base font-extrabold shrink-0">${rankIcon}</div>
+              <div class="min-w-0">
+                <div class="text-sm sm:text-base font-extrabold text-[#5C3A21]">${r.days}にち <span class="text-xs text-[#D97706]">(Lv.${r.shopLevel || 1})</span></div>
+                <div class="text-[11px] font-bold text-[#78350F] truncate">⏱️ ${formatPlayTime(r.playSeconds)} ／ 📁 セーブ${r.slot || 1}</div>
+              </div>
+            </div>
+            <div class="text-right text-[10px] font-bold text-[#64748B] shrink-0">${r.dateText || ''}</div>
+          `;
+          list.appendChild(card);
+        });
+      }
+
+      const modal = document.getElementById('modal-records');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeRecordsModal() {
+      SoundFX.click();
+      const modal = document.getElementById('modal-records');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function showSecretUnlockCelebration(tier = 1) {
+      SoundFX.secretUnlock();
+      const cfg = tier === 3 ? {
+        flash: '#38BDF8',
+        badge: '🚀 FINAL SECRET UNLOCKED! 🚀',
+        icons: ['🚀', '👽', '🌌', '👑'],
+        title: 'うちゅうシークレット かいほう！！',
+        sub: 'ちょきん <span class="text-[#0284C7] text-base">200000えん</span> たっせい 殿堂入り！！',
+        items: [
+          '🚀 Lv.7「ぎんが フレッシュステーション」＆ロボ店員！',
+          '🌌 うちゅう・神話級の野菜 3しゅるい が 出現！',
+          '👽 うちゅうじん来店 ＆「🔥 いつでもフィーバー」解禁！',
+          '🎀 宇宙ざっか「うちゅうアンテナ」「ミニ充電ドック」追加！'
+        ]
+      } : (tier === 2 ? {
+        flash: '#F472B6',
+        badge: '🌈 LEGEND SECRET UNLOCKED! 🌈',
+        icons: ['🌈', '🏰', '🤴', '💴'],
+        title: 'でんせつシークレット かいほう！！',
+        sub: 'ちょきん <span class="text-[#DB2777] text-base">50000えん</span> たっせい おめでとう！',
+        items: [
+          '🌈 Lv.6「にじいろ ヤサイキャッスル」＆アルバイト2人体制！',
+          '🍉 伝説のフルーツ 3しゅるい ＆「💴 1000えんさつ」解禁！',
+          '🤴 おうさま・きのこ博士・メロン星人 ＆ 伝説ざっか2種追加！'
+        ]
+      } : {
+        flash: '#FDE047',
+        badge: '👑 SECRET UNLOCKED! 👑',
+        icons: ['👑', '✨', '🍈', '🍎'],
+        title: 'シークレット かいほう！！',
+        sub: 'ちょきん <span class="text-[#D97706] text-base">10000えん</span> たっせい おめでとう！',
+        items: [
+          '🏰 Lv.5「ロイヤル ゴールデンパレス」かいほう！',
+          '💎 ひみつの高級品 5しゅるい ＆ 黄金のレジスター像 追加！',
+          '🎩 ちょうお金もちVIP が お店にくるようになるよ！'
+        ]
+      });
+
+      triggerScreenFlash(cfg.flash);
+      spawnConfettiShower(50);
+      for (let i = 0; i < 24; i++) {
+        spawnHappyEffects(new THREE.Vector3((Math.random() - 0.5) * 10, 1.4, (Math.random() - 0.5) * 5), 1, 0.6);
+      }
+      document.getElementById('secret-unlock-badge').textContent = cfg.badge;
+      document.getElementById('secret-unlock-icons').innerHTML = cfg.icons.map((ic, idx) =>
+        `<span class="animate-bounce" style="animation-delay:${idx * 0.12}s;">${ic}</span>`
+      ).join('');
+      document.getElementById('secret-unlock-title').textContent = cfg.title;
+      document.getElementById('secret-unlock-sub').innerHTML = cfg.sub;
+      document.getElementById('secret-unlock-list').innerHTML = cfg.items.map(t => `<div>${t}</div>`).join('');
+
+      const overlay = document.getElementById('secret-unlock-overlay');
+      if (overlay) {
+        overlay.classList.remove('hidden');
+        overlay.classList.add('flex');
+      }
+    }
+
 
     /* =========================================================================
        6. ポインター操作（カメラ回転・ズーム・泥棒/棚/レジ/もようがえタップ）
@@ -3904,7 +5738,10 @@
         }
       }
 
-      // 2. ねずみが店内にいるときはねずみタップを判定
+      // 2. おじゃまギミックの3Dタップを判定
+      if (Gimmicks.handleTap(clientX, clientY)) return;
+
+      // 3. ねずみが店内にいるときはねずみタップを判定
       for (let i = 0; i < activeMice.length; i++) {
         const m = activeMice[i];
         if (m.state !== 'escaping' && !m.finished) {
@@ -4031,6 +5868,11 @@
         });
       }
 
+      // タイトル画面以外のプレイ時間をカウント（タイムアタック用）
+      if (state.phase !== 'title' && !state.goalCleared) {
+        state.playSeconds = (state.playSeconds || 0) + dt;
+      }
+
       // レジ計算モーダル中以外は常に街の通りを通行人が歩く
       if (state.phase !== 'register') {
         updatePedestrians(dt);
@@ -4065,6 +5907,8 @@
         if (activeThief) {
           updateThiefAnimation(dt);
         }
+
+        Gimmicks.update(dt, time, floorY);
 
         if (
           state.dayStats.customersSpawned < state.dayStats.maxCustomers &&
@@ -4138,7 +5982,7 @@
     }
 
     function updateCustomerAnimation(cust, dt) {
-      const speed = hasActiveDecor('clock') ? 4.4 : 3.5;
+      const speed = (hasActiveDecor('clock') ? 4.4 : 3.5) * Gimmicks.getCustomerSpeedMultiplier();
       const floorY = state.shopLevel === 3 ? 0.35 : (state.shopLevel >= 5 ? 0.32 : (state.shopLevel === 4 ? 0.28 : 0.2));
 
       if (cust.state === 'entering') {
@@ -4164,7 +6008,28 @@
         if (cust.waitTimer <= 0) {
           cust.rightArm.rotation.x = 0;
           const pid = cust.targetProductId;
-          if (pid && (state.shelfStock[pid] || 0) > 0) {
+          if (cust.maniaConfig && pid === cust.maniaConfig.productId) {
+            const m = cust.maniaConfig;
+            const totalTarget = (state.shelfStock[pid] || 0) + (state.stock[pid] || 0);
+            if (totalTarget > 0) {
+              state.shelfStock[pid] = 0;
+              state.stock[pid] = 0;
+              const prod = PRODUCTS.find(p => p.id === pid);
+              for (let k = 0; k < totalTarget; k++) {
+                cust.pickedProducts.push(prod);
+                if (cust.pickedProducts.length <= 8) {
+                  const veg = createVoxelVegetable(pid);
+                  veg.position.set(0, (cust.pickedProducts.length - 1) * 0.2, 0);
+                  cust.heldContainer.add(veg);
+                }
+              }
+              SoundFX.upgrade();
+              updateShelves3D();
+              renderRestockBar();
+              updateShopStatusMessage();
+              showToast(`${m.icon}「${m.name}」が ${prod.name}を ぜんぶ（${totalTarget}こ）カゴに いれた！`);
+            }
+          } else if (pid && (state.shelfStock[pid] || 0) > 0) {
             state.shelfStock[pid] -= 1;
             const prod = PRODUCTS.find(p => p.id === pid);
             cust.pickedProducts.push(prod);
@@ -4263,10 +6128,36 @@
       if (!state.secretUnlocked && state.money >= 10000) {
         state.secretUnlocked = true;
         saveGame();
-        SoundFX.celebrateSuper();
-        showToast('👑 ちょきん 10000えん たっせい！ ひみつの ショップと 高級品が かいほう！');
+        showSecretUnlockCelebration(1);
+      } else if (state.secretUnlocked && !state.secret2Unlocked && state.money >= 50000) {
+        state.secret2Unlocked = true;
+        saveGame();
+        showSecretUnlockCelebration(2);
+      } else if (state.secret2Unlocked && !state.secret3Unlocked && state.money >= 200000) {
+        state.secret3Unlocked = true;
+        saveGame();
+        showSecretUnlockCelebration(3);
       }
 
+      if (!state.goalCleared && state.money >= FINAL_GOAL_MONEY) {
+        state.goalCleared = true;
+        state.goalClearedDay = state.day;
+        saveGame();
+        const now = new Date();
+        const dateText = `${now.getFullYear()}/${now.getMonth() + 1}/${now.getDate()}`;
+        const res = saveGoalRecord({
+          id: Date.now(),
+          days: state.day,
+          playSeconds: Math.floor(state.playSeconds || 0),
+          shopLevel: state.shopLevel,
+          slot: currentSlot,
+          dateText
+        });
+        showGoalClearCelebration(state.day, state.playSeconds, res.isNewRecord, res.rank);
+      }
+
+      const hudSlotEl = document.getElementById('hud-slot');
+      if (hudSlotEl) hudSlotEl.textContent = `${currentSlot}`;
       document.getElementById('hud-day').textContent = `${state.day}にちめ`;
       document.getElementById('hud-money').textContent = `${state.money}えん`;
       const shopInfo = SHOP_LEVELS.find(s => s.level === state.shopLevel) || SHOP_LEVELS[0];
@@ -4339,9 +6230,7 @@
       document.getElementById('modal-buy').classList.add('hidden');
       document.getElementById('modal-buy').classList.remove('flex');
       document.getElementById('preview-shop-bar').classList.add('hidden');
-      const contBtn = document.getElementById('btn-title-continue');
-      contBtn.classList.remove('hidden');
-      contBtn.textContent = `▶️ つづきから あそぶ（${state.day}にちめ・${state.money}えん）`;
+      renderTitleSaveSlots();
       document.getElementById('title-screen').classList.remove('hidden');
       updateHUD();
     }
@@ -4381,6 +6270,19 @@
       document.getElementById('buy-total-stock').textContent = totalStock;
       document.getElementById('btn-start-day').disabled = totalStock <= 0;
 
+      const feverBtn = document.getElementById('btn-toggle-force-fever');
+      if (feverBtn) {
+        if (state.secret3Unlocked) {
+          feverBtn.classList.remove('hidden');
+          feverBtn.textContent = state.forceFeverNextDay ? '🔥 フィーバーON！' : '🔥 フィーバーOFF';
+          feverBtn.className = state.forceFeverNextDay
+            ? 'pixel-btn bg-[#EF4444] text-white font-extrabold px-3 py-2.5 text-xs sm:text-sm shrink-0 animate-pulse'
+            : 'pixel-btn bg-[#FEF08A] text-[#9A3412] font-extrabold px-3 py-2.5 text-xs sm:text-sm shrink-0';
+        } else {
+          feverBtn.classList.add('hidden');
+        }
+      }
+
       renderBuyTab(remaining);
       renderUpgradeTab(remaining);
       renderDecorTab(remaining);
@@ -4398,8 +6300,10 @@
       if (discountPct > 0) bonusBadges.push(`🏷️ しいれ${discountPct}%OFF`);
       if (brandBonus > 0) bonusBadges.push(`✨ 売値+${brandBonus}えん`);
       if (state.shopLevel >= 3) bonusBadges.push(`💖 1発おつりチップ`);
-      if (state.shopLevel >= 3) bonusBadges.push(`🧑‍🍳 アルバイト店員`);
+      if (state.shopLevel >= 6) bonusBadges.push(`🧑‍🍳 アルバイト2人`);
+      else if (state.shopLevel >= 3) bonusBadges.push(`🧑‍🍳 アルバイト店員`);
       if (state.shopLevel >= 4) bonusBadges.push(`👮 警備員＆🐕 番犬`);
+      if (state.shopLevel >= 7) bonusBadges.push(`🤖 スーパーロボ店員`);
 
       if (bonusBadges.length > 0) {
         const bonusBanner = document.createElement('div');
@@ -4409,7 +6313,7 @@
       }
 
       // 解放済みの商品を上に、未解放の商品を下に並べる
-      const visibleProducts = PRODUCTS.filter(p => !p.secret || state.secretUnlocked);
+      const visibleProducts = PRODUCTS.filter(p => !p.secret || isSecretTierUnlocked(p.secretTier || 1));
       const sortedProducts = [
         ...visibleProducts.filter(p => state.unlockedProducts.includes(p.id)),
         ...visibleProducts.filter(p => !state.unlockedProducts.includes(p.id))
@@ -4506,7 +6410,7 @@
 
       const shopSec = document.createElement('div');
       shopSec.innerHTML = `<h3 class="text-sm font-extrabold text-[#5C3A21] mb-1.5">🏪 おみせの かいそう（ランクアップ）</h3>`;
-      SHOP_LEVELS.filter(s => !s.secret || state.secretUnlocked).forEach(s => {
+      SHOP_LEVELS.filter(s => !s.secret || isSecretTierUnlocked(s.secretTier || 1)).forEach(s => {
         const owned = state.shopLevel >= s.level;
         const isNext = state.shopLevel + 1 === s.level;
         const canBuy = isNext && remaining >= s.cost;
@@ -4530,11 +6434,32 @@
         `;
         shopSec.appendChild(card);
       });
+      const nextSecretGoal = !state.secretUnlocked
+        ? { goal: 10000, title: '👑 ？？？ （シークレット第1弾）', hint: '10000えん集めるといいことあるかも？！' }
+        : (!state.secret2Unlocked
+          ? { goal: 50000, title: '🌈 ？？？ （シークレット第2弾）', hint: '50000えん集めると 伝説のシークレットが？！' }
+          : (!state.secret3Unlocked
+            ? { goal: 200000, title: '🚀 ？？？ （ラストシークレット）', hint: '200000えん集めると 宇宙のひみつが かいほう？！' }
+            : (!state.goalCleared
+              ? { goal: FINAL_GOAL_MONEY, title: '🏆 最終ゴール（100まんえん タイムアタック）', hint: '100まんえん達成で「きろくこ」に殿堂入り！' }
+              : null)));
+      if (nextSecretGoal) {
+        const secretHintCard = document.createElement('div');
+        secretHintCard.className = 'flex items-center justify-between gap-2 rounded-2xl p-2.5 mb-2 border-2 border-dashed border-[#D97706] bg-gradient-to-r from-[#FEF9C3] via-[#FCE7F3] to-[#F3E8FF]';
+        secretHintCard.innerHTML = `
+          <div>
+            <div class="text-xs sm:text-sm font-extrabold text-[#7E22CE]">${nextSecretGoal.title}</div>
+            <div class="text-[11px] font-extrabold text-[#92400E]">${nextSecretGoal.hint}</div>
+          </div>
+          <span class="text-[11px] font-extrabold text-[#7E22CE] bg-white/90 px-2 py-1 rounded-lg border border-[#A855F7] shrink-0">${state.money} / ${nextSecretGoal.goal}えん</span>
+        `;
+        shopSec.appendChild(secretHintCard);
+      }
       container.appendChild(shopSec);
 
       const prodSec = document.createElement('div');
       prodSec.innerHTML = `<h3 class="text-sm font-extrabold text-[#5C3A21] mb-1.5 mt-2">🍎 あたらしい やさい・くだもの</h3>`;
-      PRODUCTS.filter(p => p.unlockCost > 0 && (!p.secret || state.secretUnlocked)).forEach(p => {
+      PRODUCTS.filter(p => p.unlockCost > 0 && (!p.secret || isSecretTierUnlocked(p.secretTier || 1))).forEach(p => {
         const unlocked = state.unlockedProducts.includes(p.id);
         const canUnlock = !unlocked && remaining >= p.unlockCost;
         const effBuy = getEffectiveBuyPrice(p);
@@ -4563,25 +6488,32 @@
 
     function renderDecorTab(remaining) {
       const container = document.getElementById('tab-content-decor');
+      const maxSpots = getMaxDecorSpots(state.shopLevel);
+      const usedSpots = state.placedDecors.slice(0, maxSpots).filter(Boolean).length;
       container.innerHTML = `
-        <div class="bg-[#FCE7F3] border-2 border-[#F472B6] rounded-xl p-2 text-xs font-bold text-[#9D174D] mb-2">
-          ✨ ざっかを かって「🎀 もようがえ」でお店に おくと、うれしい とくしゅこうかが はつどうするよ！
+        <div class="bg-[#FCE7F3] border-2 border-[#F472B6] rounded-xl p-2 text-xs font-bold text-[#9D174D] mb-2 flex items-center justify-between gap-2 flex-wrap">
+          <span>✨ ざっかをおくと うれしい効果発動！</span>
+          <span class="bg-white/90 px-2 py-0.5 rounded-lg border border-[#F472B6] text-[11px] font-extrabold">おける場所：${usedSpots} / ${maxSpots}か所</span>
         </div>
       `;
 
-      DECORS.forEach(d => {
+      DECORS.filter(d => !d.secret || isSecretTierUnlocked(d.secretTier || 1)).forEach(d => {
         const owned = state.ownedDecors.includes(d.id);
         const placed = hasActiveDecor(d.id);
         const canBuy = !owned && remaining >= d.cost;
 
         const card = document.createElement('div');
-        card.className = `flex items-center justify-between gap-2 rounded-2xl p-2 border-2 ${owned ? 'bg-[#FDF2F8] border-[#F472B6]' : 'bg-[#FFFDF5] border-[#D6B88D]'}`;
+        card.className = `flex items-center justify-between gap-2 rounded-2xl p-2 border-2 ${
+          owned
+            ? 'bg-[#FDF2F8] border-[#F472B6]'
+            : (d.secret ? 'bg-[#FAF5FF] border-[#A855F7]' : 'bg-[#FFFDF5] border-[#D6B88D]')
+        }`;
         card.innerHTML = `
           <div class="flex items-center gap-2 min-w-0">
             <img src="${iconUrls[d.id]}" class="w-10 h-10 pixel-art bg-white rounded-xl p-1 border-2 border-[#5C3A21] shrink-0">
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="text-xs sm:text-sm font-extrabold text-[#5C3A21]">${d.name}</span>
+                <span class="text-xs sm:text-sm font-extrabold ${d.secret ? 'text-[#7E22CE]' : 'text-[#5C3A21]'}">${d.secret ? '👑 ' : ''}${d.name}</span>
                 ${placed ? `<span class="text-[10px] font-extrabold bg-[#FDE047] text-[#78350F] px-1.5 py-0.5 rounded border border-[#78350F]">こうか発動中！</span>` : ''}
               </div>
               <div class="text-[11px] font-bold text-[#78350F]">${d.desc}</div>
@@ -4590,7 +6522,7 @@
           </div>
           ${owned
             ? `<span class="text-xs font-extrabold text-[#DB2777] bg-white px-2.5 py-1 rounded-lg border border-[#F472B6] shrink-0">もってるよ</span>`
-            : `<button onclick="buyDecor('${d.id}')" ${!canBuy ? 'disabled' : ''} class="pixel-btn bg-[#F472B6] text-white font-extrabold px-3 py-1.5 text-xs shrink-0">${d.cost}えん</button>`
+            : `<button onclick="buyDecor('${d.id}')" ${!canBuy ? 'disabled' : ''} class="pixel-btn ${d.secret ? 'bg-[#9333EA]' : 'bg-[#F472B6]'} text-white font-extrabold px-3 py-1.5 text-xs shrink-0">${d.cost}えん</button>`
           }
         `;
         container.appendChild(card);
@@ -4645,7 +6577,7 @@
       state.money -= decor.cost;
       state.ownedDecors.push(decorId);
 
-      const maxSpots = state.shopLevel >= 4 ? 12 : 8;
+      const maxSpots = getMaxDecorSpots(state.shopLevel);
       const emptyIdx = state.placedDecors.slice(0, maxSpots).findIndex(x => x === null);
       if (emptyIdx !== -1) {
         state.placedDecors[emptyIdx] = decorId;
@@ -4768,14 +6700,16 @@
       });
 
       const feverShift = hasActiveDecor('balloon') ? 1 : 0;
-      if (state.day >= state.nextFeverDay - feverShift) {
+      if (state.secret3Unlocked && state.forceFeverNextDay) {
+        state.isFeverDay = true;
+      } else if (state.day >= state.nextFeverDay - feverShift) {
         state.isFeverDay = true;
         state.nextFeverDay = state.day + 7 + Math.floor(Math.random() * 4);
       } else {
         state.isFeverDay = false;
       }
 
-      const signBonus = (hasActiveDecor('signboard') ? 1 : 0) + (hasActiveDecor('music_box') ? 1 : 0);
+      const signBonus = (hasActiveDecor('signboard') ? 1 : 0) + (hasActiveDecor('music_box') ? 1 : 0) + (hasActiveDecor('rainbow_arch') ? 3 : 0);
       const baseCust = 4 + (state.shopLevel - 1) * 2 + Math.floor(Math.random() * 3) + signBonus;
       const maxCust = state.isFeverDay ? Math.round(baseCust * 1.7) + 2 : baseCust;
 
@@ -4793,6 +6727,21 @@
 
       state.phase = 'open';
       richSpawnedToday = false;
+      kingSpawnedToday = false;
+      alienSpawnedToday = false;
+      maniaSpawnedToday = false;
+      const eligibleManias = MANIAS.filter(m =>
+        state.shopLevel >= m.minLevel &&
+        isSecretTierUnlocked(m.secretTier) &&
+        state.unlockedProducts.includes(m.productId) &&
+        ((state.stock[m.productId] || 0) + (state.shelfStock[m.productId] || 0)) > 0
+      );
+      const maniaRate = hasActiveDecor('mania_flag') ? 0.35 : MANIA_DAILY_SPAWN_RATE;
+      if (eligibleManias.length > 0 && Math.random() < maniaRate) {
+        plannedManiaToday = eligibleManias[Math.floor(Math.random() * eligibleManias.length)];
+      } else {
+        plannedManiaToday = null;
+      }
       dayElapsedTime = 0;
       const estimatedDayDuration = Math.max(14, maxCust * (state.isFeverDay ? 2.2 : 3.6));
       thiefSpawnedToday = false;
@@ -4800,6 +6749,7 @@
       miceSpawnedToday = false;
       mousePlannedTime = 2.0 + Math.random() * (estimatedDayDuration * 0.75);
       clearAllCustomers();
+      Gimmicks.scheduleForDay(estimatedDayDuration);
       resetClerkToHome();
       resetHelpersToHome();
       spawnTimer = 0.4;
@@ -4897,9 +6847,23 @@
         const soldItems = state.currentOrder.items;
         const manekiBonus = (hasActiveDecor('maneki') ? 2 : 0) + (hasActiveDecor('trophy') ? 5 : 0);
         // きれいな店舗（Lv.3以降）でおつりを1回でぴったり渡せると「ありがとうチップ」(+1〜5円)が発生
-        const tipBonus = (state.shopLevel >= 3 && !state.currentOrder.hadMistake)
+        let baseTip = (state.shopLevel >= 3 && !state.currentOrder.hadMistake)
           ? (1 + Math.floor(Math.random() * 5))
           : 0;
+        if (baseTip > 0 && hasActiveDecor('gold_reg')) baseTip *= 2;
+        let tipBonus = baseTip;
+        let specialTipLabel = '';
+        if (state.currentOrder.specialRole === 'alien') {
+          tipBonus += 300;
+          specialTipLabel = '🛸 宇宙チップ +300えん';
+          triggerScreenFlash('#38BDF8');
+          spawnConfettiShower(28);
+        } else if (state.currentOrder.specialRole === 'king' && !state.currentOrder.hadMistake) {
+          const kingTip = 50 + Math.floor(Math.random() * 51) + (hasActiveDecor('red_carpet') ? 30 : 0);
+          tipBonus += kingTip;
+          specialTipLabel = `👑 王様チップ +${kingTip}えん`;
+          spawnConfettiShower(24);
+        }
         const earned = state.currentOrder.price + manekiBonus + tipBonus;
         state.money += earned;
         state.dayStats.sales += earned;
@@ -4915,7 +6879,8 @@
         updateHUD();
         saveGame();
         const extras = [];
-        if (tipBonus > 0) extras.push(`💖「すごいね！」チップ +${tipBonus}えん`);
+        if (specialTipLabel) extras.push(specialTipLabel);
+        else if (tipBonus > 0) extras.push(`💖「すごいね！」チップ +${tipBonus}えん`);
         if (manekiBonus > 0) extras.push(`ざっか +${manekiBonus}えん`);
         const bonusMsg = extras.length > 0 ? `（${extras.join(' / ')}）` : '';
         showToast(`✨ せいかい！ ${soldItems.length}こ 売れて +${earned}えん！${bonusMsg}`);
@@ -4958,6 +6923,7 @@
       activeMice = [];
       document.getElementById('thief-alert-ui').classList.add('hidden');
       document.getElementById('mouse-alert-ui').classList.add('hidden');
+      Gimmicks.clear();
       resetClerkToHome();
       resetHelpersToHome();
       customers.forEach(c => {
@@ -5044,26 +7010,111 @@
     /* =========================================================================
        9. イベント接続 ＆ 初期化
        ========================================================================= */
-    function startFromTitle(isContinue) {
+    function renderTitleSaveSlots() {
+      const container = document.getElementById('title-save-slots');
+      if (!container) return;
+      container.innerHTML = '';
+
+      SAVE_SLOTS.forEach(slot => {
+        const info = getSlotSummary(slot);
+        const card = document.createElement('div');
+        card.className = `rounded-2xl border-3 border-[#5C3A21] p-3 space-y-2 shadow-sm ${
+          info ? 'bg-[#FEFCE8]' : 'bg-[#F8FAFC]'
+        }`;
+
+        if (info) {
+          const shopInfo = SHOP_LEVELS.find(s => s.level === info.shopLevel) || SHOP_LEVELS[0];
+          const shortShop = shopInfo.name.split(' ')[1] || shopInfo.name;
+          card.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm font-extrabold text-[#5C3A21]">📁 セーブ ${slot}</span>
+              <span class="text-xs font-extrabold text-[#0369A1] bg-[#E0F2FE] px-2 py-0.5 rounded-lg border border-[#0284C7]">Lv.${info.shopLevel} ${shortShop}</span>
+            </div>
+            <div class="flex items-center gap-3 text-xs sm:text-sm font-extrabold text-[#78350F]">
+              <span>☀️ ${info.day}にちめ</span>
+              <span class="text-[#D97706]">💰 ${info.money}えん</span>
+            </div>
+            <div class="flex gap-2 pt-0.5">
+              <button type="button" onclick="startSlotFromTitle(${slot}, true)" class="pixel-btn flex-1 bg-[#4ADE80] hover:bg-[#22C55E] text-[#14532D] font-extrabold py-2.5 text-sm">
+                ▶️ つづきから
+              </button>
+              <button type="button" onclick="requestNewSlotFromTitle(${slot})" class="pixel-btn bg-[#FDE047] hover:bg-[#FACC15] text-[#5C3A21] font-extrabold px-3 py-2.5 text-xs">
+                🌱 さいしょから
+              </button>
+            </div>
+          `;
+        } else {
+          card.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm font-extrabold text-[#5C3A21]">📁 セーブ ${slot}</span>
+              <span class="text-[11px] font-bold text-[#64748B]">あたらしい データ</span>
+            </div>
+            <button type="button" onclick="startSlotFromTitle(${slot}, false)" class="pixel-btn w-full bg-[#FDE047] hover:bg-[#FACC15] text-[#5C3A21] font-extrabold py-2.5 text-sm">
+              🌱 セーブ ${slot} で はじめる
+            </button>
+          `;
+        }
+        container.appendChild(card);
+      });
+    }
+
+    function openResetConfirmModal(slot, fromTitle) {
+      pendingResetSlot = slot;
+      pendingResetFromTitle = !!fromTitle;
+      pendingResetStep = 1;
+
+      const info = getSlotSummary(slot);
+      const summaryEl = document.getElementById('reset-confirm-summary');
+      if (info) {
+        summaryEl.classList.remove('hidden');
+        summaryEl.textContent = `📁 セーブ ${slot}：☀️ ${info.day}にちめ ／ 💰 ${info.money}えん ／ Lv.${info.shopLevel}`;
+      } else {
+        summaryEl.classList.add('hidden');
+      }
+
+      document.getElementById('reset-confirm-title').textContent = `セーブ ${slot} を リセットする？`;
+      document.getElementById('reset-confirm-desc').textContent = `セーブ ${slot} の データを けして、1にちめ・50えん から はじめます。（もうひとつの セーブは のこります）`;
+      const btnDo = document.getElementById('btn-do-reset');
+      btnDo.textContent = 'リセットする';
+      btnDo.className = 'pixel-btn flex-1 bg-[#F97316] hover:bg-[#EA580C] py-2.5 font-extrabold text-sm text-white';
+
+      document.getElementById('modal-reset-confirm').classList.remove('hidden');
+      document.getElementById('modal-reset-confirm').classList.add('flex');
+    }
+
+    window.requestNewSlotFromTitle = function(slot) {
+      SoundFX.click();
+      openResetConfirmModal(slot, true);
+    };
+
+    window.startSlotFromTitle = function(slot, isContinue) {
       SoundFX.init();
       SoundFX.startBGM();
       SoundFX.success();
-      if (!isContinue) {
-        localStorage.removeItem(SAVE_KEY);
+      currentSlot = slot;
+      try { localStorage.setItem(LAST_SLOT_KEY, String(slot)); } catch (e) {}
+
+      if (isContinue) {
+        loadGame(slot);
+      } else {
+        try { localStorage.removeItem(getSaveKey(slot)); } catch (e) {}
         state = createDefaultState();
-        clearAllCustomers();
-        resetClerkToHome();
-        resetHelpersToHome();
-        rebuildShop3D();
-        rebuildDecor3D();
+        saveGame(slot);
       }
+
+      clearAllCustomers();
+      resetClerkToHome();
+      resetHelpersToHome();
+      rebuildShop3D();
+      rebuildDecor3D();
+      updateShelves3D();
+      updateHUD();
+      targetCamDistance = getDefaultCamDistance();
       document.getElementById('title-screen').classList.add('hidden');
       openBuyModal();
-    }
+    };
 
     function bindUIEvents() {
-      document.getElementById('btn-title-continue').addEventListener('click', () => startFromTitle(true));
-      document.getElementById('btn-title-new').addEventListener('click', () => startFromTitle(false));
       document.getElementById('btn-preview-shop').addEventListener('click', openShopPreviewFromPrep);
       document.getElementById('btn-back-to-prep').addEventListener('click', closeShopPreviewToPrep);
       document.getElementById('btn-to-title').addEventListener('click', returnToTitleScreen);
@@ -5071,6 +7122,13 @@
       document.getElementById('btn-restock-all').addEventListener('click', restockAllShelves);
       document.getElementById('btn-hit-thief').addEventListener('click', hitThief);
       document.getElementById('btn-hit-mouse').addEventListener('click', () => hitMouse());
+      document.getElementById('btn-hit-gimmick').addEventListener('click', () => Gimmicks.hitActive());
+      document.getElementById('btn-fix-blackout').addEventListener('click', () => Gimmicks.hitActive());
+      document.getElementById('btn-toggle-force-fever').addEventListener('click', () => {
+        state.forceFeverNextDay = !state.forceFeverNextDay;
+        SoundFX.click();
+        renderPrepAll();
+      });
       document.getElementById('btn-open-register').addEventListener('click', openRegisterModal);
       document.getElementById('btn-close-register').addEventListener('click', closeRegisterModal);
       document.getElementById('btn-reg-hint').addEventListener('click', showRegisterHint);
@@ -5083,6 +7141,27 @@
         }
       });
       document.getElementById('btn-next-day').addEventListener('click', goToNextDay);
+      document.getElementById('btn-close-secret-overlay').addEventListener('click', () => {
+        SoundFX.click();
+        const ov = document.getElementById('secret-unlock-overlay');
+        ov.classList.add('hidden');
+        ov.classList.remove('flex');
+      });
+      document.getElementById('btn-open-records-title').addEventListener('click', openRecordsModal);
+      document.getElementById('btn-open-records-prep').addEventListener('click', openRecordsModal);
+      document.getElementById('btn-close-records').addEventListener('click', closeRecordsModal);
+      document.getElementById('btn-close-goal-overlay').addEventListener('click', () => {
+        SoundFX.click();
+        const ov = document.getElementById('goal-clear-overlay');
+        ov.classList.add('hidden');
+        ov.classList.remove('flex');
+      });
+      document.getElementById('btn-goal-view-records').addEventListener('click', () => {
+        const ov = document.getElementById('goal-clear-overlay');
+        ov.classList.add('hidden');
+        ov.classList.remove('flex');
+        openRecordsModal();
+      });
 
       document.getElementById('btn-decor-mode').addEventListener('click', () => {
         if (state.isDecorMode) exitDecorMode();
@@ -5120,26 +7199,51 @@
 
       document.getElementById('btn-reset-save').addEventListener('click', () => {
         SoundFX.click();
-        document.getElementById('modal-reset-confirm').classList.remove('hidden');
-        document.getElementById('modal-reset-confirm').classList.add('flex');
+        openResetConfirmModal(currentSlot, false);
       });
       document.getElementById('btn-cancel-reset').addEventListener('click', () => {
         SoundFX.click();
+        pendingResetSlot = null;
         document.getElementById('modal-reset-confirm').classList.add('hidden');
         document.getElementById('modal-reset-confirm').classList.remove('flex');
       });
       document.getElementById('btn-do-reset').addEventListener('click', () => {
-        localStorage.removeItem(SAVE_KEY);
+        const targetSlot = pendingResetSlot || currentSlot;
+        if (pendingResetStep === 1) {
+          pendingResetStep = 2;
+          SoundFX.error();
+          document.getElementById('reset-confirm-title').textContent = `ほんとうに けしても いい？`;
+          document.getElementById('reset-confirm-desc').textContent = `もういちど「はい、けす！」をおすと、セーブ ${targetSlot} が さいしょに もどります。`;
+          const btnDo = document.getElementById('btn-do-reset');
+          btnDo.textContent = 'はい、けす！';
+          btnDo.className = 'pixel-btn flex-1 bg-[#DC2626] hover:bg-[#B91C1C] py-2.5 font-extrabold text-sm text-white animate-pulse';
+          return;
+        }
+        const fromTitle = pendingResetFromTitle;
+        pendingResetSlot = null;
+        pendingResetFromTitle = false;
+        pendingResetStep = 1;
+        currentSlot = targetSlot;
+        try {
+          localStorage.removeItem(getSaveKey(targetSlot));
+          localStorage.setItem(LAST_SLOT_KEY, String(targetSlot));
+        } catch (e) {}
         state = createDefaultState();
+        saveGame(targetSlot);
         clearAllCustomers();
         resetClerkToHome();
         resetHelpersToHome();
         rebuildShop3D();
         rebuildDecor3D();
+        updateShelves3D();
+        updateHUD();
         document.getElementById('modal-reset-confirm').classList.add('hidden');
         document.getElementById('modal-reset-confirm').classList.remove('flex');
+        if (fromTitle) {
+          document.getElementById('title-screen').classList.add('hidden');
+        }
         SoundFX.click();
-        showToast('さいしょから スタートするよ！');
+        showToast(`📁 セーブ ${targetSlot} を さいしょから スタートするよ！`);
         openBuyModal();
       });
     }
@@ -5167,20 +7271,15 @@
         if (!document.hidden) SoundFX.resumeAll();
       });
 
-      const hasSave = !!localStorage.getItem(SAVE_KEY);
-      loadGame();
+      migrateLegacySaveIfNeeded();
+      loadGame(currentSlot);
       initTextures();
       init3D();
       initStreetPedestrians();
       bindUIEvents();
       updateShelves3D();
       updateHUD();
-
-      if (hasSave) {
-        const contBtn = document.getElementById('btn-title-continue');
-        contBtn.classList.remove('hidden');
-        contBtn.textContent = `▶️ つづきから あそぶ（${state.day}にちめ・${state.money}えん）`;
-      }
+      renderTitleSaveSlots();
       state.phase = 'title';
       animate();
     };
