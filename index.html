@@ -1244,7 +1244,7 @@
         headbandColor: '#22C55E'
       }
     ];
-    const MANIA_DAILY_SPAWN_RATE = 0.20;
+    const MANIA_DAILY_SPAWN_RATE = 0.35;
 
 
     const DECORS = [
@@ -1268,7 +1268,7 @@
       { id: 'robot_vac',     name: 'ロボットそうじき',            cost: 150,  desc: 'じどうで おそうじしてくれる まるいロボ',     effectText: '🍃 突風の落ち葉を 2まい 自動でおそうじ！' },
       { id: 'solar_panel',   name: 'ソーラー発電パネル',          cost: 200,  desc: '太陽の光で でんきをつくる エコパネル',       effectText: '⚡ ブレーカー落ちが 1かいタップで 即復旧！' },
       { id: 'speaker',       name: 'おみせの スピーカー',         cost: 250,  desc: 'げんきな声をとどける パワフルスピーカー',   effectText: '📢 ライバル店のよびこみを 3かいタップで撃退！' },
-      { id: 'mania_flag',    name: 'マニアのぼり旗',              cost: 300,  desc: 'めずらしい おきゃくさんを呼ぶ 特製のぼり',   effectText: '🎯 特殊マニアの出現率が 20%→35% にアップ！' },
+      { id: 'mania_flag',    name: 'マニアのぼり旗',              cost: 300,  desc: 'めずらしい おきゃくさんを呼ぶ 特製のぼり',   effectText: '🎯 特殊マニアの出現率が 35%→55% にアップ！' },
       // シークレット第1弾（10,000円〜）追加雑貨
       { id: 'gold_reg',      name: '黄金のレジスター像',          cost: 800,  desc: 'まぶしく輝く 商売はんじょうの レジ像',       effectText: '💰 1発おつりの ありがとうチップが 2ばい！', secret: true, secretTier: 1 },
       // シークレット第2弾（50,000円〜）追加雑貨
@@ -2252,6 +2252,7 @@
     let alienSpawnedToday = false;
     let plannedManiaToday = null;
     let maniaSpawnedToday = false;
+    let plannedSpecialQueue = [];
     let sharedEffectGeo = null;
     let activeThief = null;
     let thiefSpawnedToday = false;
@@ -4315,36 +4316,46 @@
       return { group, bodyGroup, heldContainer, leftArm, rightArm, leftLeg, rightLeg };
     }
 
-    function spawnPedestrian(initialX = null) {
+    function spawnPedestrian(initialX = null, forcedSpecial = null) {
       const fromLeft = Math.random() < 0.5;
       const dir = fromLeft ? 1 : -1;
       const laneZ = fromLeft ? (5.8 + Math.random() * 0.6) : (7.1 + Math.random() * 0.6);
       const startX = initialX !== null ? initialX : (fromLeft ? -17.5 : 17.5);
 
       let specialRole = null;
-      if (state.phase === 'open') {
-        const alienChance = hasActiveDecor('space_antenna') ? 0.22 : 0.08;
-        const kingChance = hasActiveDecor('red_carpet') ? 0.25 : 0.10;
-        if (state.secret3Unlocked && !alienSpawnedToday && Math.random() < alienChance) {
-          specialRole = 'alien';
-          alienSpawnedToday = true;
-        } else if (state.secret2Unlocked && !kingSpawnedToday && Math.random() < kingChance) {
-          specialRole = 'king';
-          kingSpawnedToday = true;
-        }
-      }
-
-      const baseRichChance = state.shopLevel >= 5 ? 0.08 : 0.03;
-      const richChance = hasActiveDecor('fountain') ? baseRichChance + 0.06 : baseRichChance;
-      const isRich = !specialRole && state.secretUnlocked && !richSpawnedToday && state.phase === 'open' && Math.random() < richChance;
-      if (isRich) richSpawnedToday = true;
-
+      let isRich = false;
       let maniaConfig = null;
-      if (!specialRole && !isRich && state.phase === 'open' && plannedManiaToday && !maniaSpawnedToday) {
-        const targetTotal = (state.stock[plannedManiaToday.productId] || 0) + (state.shelfStock[plannedManiaToday.productId] || 0);
-        if (targetTotal > 0) {
-          maniaConfig = plannedManiaToday;
-          maniaSpawnedToday = true;
+
+      if (forcedSpecial) {
+        if (forcedSpecial.kind === 'alien') specialRole = 'alien';
+        else if (forcedSpecial.kind === 'king') specialRole = 'king';
+        else if (forcedSpecial.kind === 'rich') isRich = true;
+        else if (forcedSpecial.kind === 'mania' && forcedSpecial.maniaConfig) maniaConfig = forcedSpecial.maniaConfig;
+      } else if (state.phase === 'open') {
+        const hasAlienOnStreet = pedestrians.some(p => p.specialRole === 'alien');
+        const hasKingOnStreet  = pedestrians.some(p => p.specialRole === 'king');
+        const hasRichOnStreet  = pedestrians.some(p => p.isRich);
+        const hasManiaOnStreet = pedestrians.some(p => !!p.maniaConfig);
+
+        const alienChance = hasActiveDecor('space_antenna') ? 0.25 : 0.12;
+        const kingChance  = hasActiveDecor('red_carpet') ? 0.28 : 0.14;
+        if (state.secret3Unlocked && !alienSpawnedToday && !hasAlienOnStreet && Math.random() < alienChance) {
+          specialRole = 'alien';
+        } else if (state.secret2Unlocked && !kingSpawnedToday && !hasKingOnStreet && Math.random() < kingChance) {
+          specialRole = 'king';
+        }
+
+        const baseRichChance = state.shopLevel >= 5 ? 0.14 : 0.08;
+        const richChance = hasActiveDecor('fountain') ? baseRichChance + 0.10 : baseRichChance;
+        if (!specialRole && state.secretUnlocked && !richSpawnedToday && !hasRichOnStreet && Math.random() < richChance) {
+          isRich = true;
+        }
+
+        if (!specialRole && !isRich && plannedManiaToday && !maniaSpawnedToday && !hasManiaOnStreet) {
+          const targetTotal = (state.stock[plannedManiaToday.productId] || 0) + (state.shelfStock[plannedManiaToday.productId] || 0);
+          if (targetTotal > 0) {
+            maniaConfig = plannedManiaToday;
+          }
         }
       }
 
@@ -4393,6 +4404,10 @@
       state.dayStats.customersSpawned += 1;
       const mania = ped.maniaConfig || null;
       const specialRole = ped.specialRole || null;
+      if (specialRole === 'alien') alienSpawnedToday = true;
+      if (specialRole === 'king') kingSpawnedToday = true;
+      if (ped.isRich) richSpawnedToday = true;
+      if (mania) maniaSpawnedToday = true;
       const desiredIds = mania ? [mania.productId] : generateDesiredShoppingList(ped.isRich, specialRole);
 
       if (specialRole === 'alien') {
@@ -4507,19 +4522,18 @@
         applyWalkBounce(ped);
 
         // お店の前を通過するタイミングで入店判定
-        if (!ped.checkedEnter && Math.abs(ped.mesh.position.x - ped.enterX) < 0.35) {
+        const isSpecialPed = !!(ped.isRich || ped.specialRole || ped.maniaConfig);
+        if (!ped.checkedEnter && Math.abs(ped.mesh.position.x - ped.enterX) < (isSpecialPed ? 0.65 : 0.35)) {
           ped.checkedEnter = true;
-          if (
-            state.phase === 'open' &&
-            hasAnyStock &&
-            state.dayStats.customersSpawned < state.dayStats.maxCustomers &&
-            customers.length < maxSimultaneous
-          ) {
+          const canEnterCap = isSpecialPed
+            ? (state.dayStats.customersSpawned < state.dayStats.maxCustomers + 2 && customers.length < maxSimultaneous + 2)
+            : (state.dayStats.customersSpawned < state.dayStats.maxCustomers && customers.length < maxSimultaneous);
+          if (state.phase === 'open' && hasAnyStock && canEnterCap) {
             const maniaTargetAvail = ped.maniaConfig
               ? ((state.stock[ped.maniaConfig.productId] || 0) + (state.shelfStock[ped.maniaConfig.productId] || 0) > 0)
               : false;
-            const baseEnterProb = (ped.isRich || ped.specialRole) ? 0.96 : (ped.maniaConfig ? (maniaTargetAvail ? 1.0 : 0) : (state.isFeverDay ? 0.78 : 0.58));
-            const enterProb = (ped.isRich || ped.specialRole || ped.maniaConfig) ? baseEnterProb : baseEnterProb * Gimmicks.getEntryRateMultiplier();
+            const baseEnterProb = (ped.isRich || ped.specialRole) ? 1.0 : (ped.maniaConfig ? (maniaTargetAvail ? 1.0 : 0) : (state.isFeverDay ? 0.78 : 0.58));
+            const enterProb = isSpecialPed ? baseEnterProb : baseEnterProb * Gimmicks.getEntryRateMultiplier();
             if (Math.random() < enterProb) {
               pedestrians.splice(i, 1);
               convertPedestrianToCustomer(ped);
@@ -5910,6 +5924,33 @@
 
         Gimmicks.update(dt, time, floorY);
 
+        // 予定された特殊キャラ（マニア・VIP・おうさま・うちゅうじん）を確実に通りの手前から出現させる
+        if (hasAnyStock && plannedSpecialQueue.length > 0) {
+          for (let i = 0; i < plannedSpecialQueue.length; i++) {
+            const sp = plannedSpecialQueue[i];
+            if (!sp.spawned && dayElapsedTime >= sp.time) {
+              if (sp.kind === 'mania' && sp.maniaConfig) {
+                const targetTotal = (state.stock[sp.maniaConfig.productId] || 0) + (state.shelfStock[sp.maniaConfig.productId] || 0);
+                if (targetTotal <= 0) {
+                  sp.spawned = true;
+                  continue;
+                }
+              }
+              sp.spawned = true;
+              const entrySide = Math.random() < 0.5 ? -8.8 : 8.8;
+              spawnPedestrian(entrySide, sp);
+              const spawnedPed = pedestrians[pedestrians.length - 1];
+              if (spawnedPed) {
+                spawnedPed.dir = entrySide < 0 ? 1 : -1;
+                spawnedPed.mesh.rotation.y = spawnedPed.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+                spawnedPed.enterX = (Math.random() - 0.5) * 2.4;
+                spawnedPed.checkedEnter = false;
+              }
+              break;
+            }
+          }
+        }
+
         if (
           state.dayStats.customersSpawned < state.dayStats.maxCustomers &&
           customers.length < maxSimultaneous &&
@@ -5917,8 +5958,11 @@
         ) {
           spawnTimer -= dt;
           if (spawnTimer <= 0) {
-            // 通りにお店前の通行人がいればその人を入店させ、いなければ通りから新登場させる
-            const nearPedIdx = pedestrians.findIndex(p => Math.abs(p.mesh.position.x) < 6.5);
+            // 特殊キャラが通りにいる場合は最優先で入店させる
+            let nearPedIdx = pedestrians.findIndex(p => (p.isRich || p.specialRole || p.maniaConfig) && Math.abs(p.mesh.position.x) < 9.5);
+            if (nearPedIdx === -1) {
+              nearPedIdx = pedestrians.findIndex(p => Math.abs(p.mesh.position.x) < 6.5);
+            }
             if (nearPedIdx !== -1) {
               const ped = pedestrians.splice(nearPedIdx, 1)[0];
               convertPedestrianToCustomer(ped);
@@ -5938,10 +5982,12 @@
           }
         }
 
+        const hasSpecialOnStreet = pedestrians.some(p => p.isRich || p.specialRole || p.maniaConfig);
         if (
           customers.length === 0 &&
           !activeThief &&
           activeMice.length === 0 &&
+          !hasSpecialOnStreet &&
           (state.dayStats.customersSpawned >= state.dayStats.maxCustomers || !hasAnyStock)
         ) {
           finishDay();
@@ -6736,11 +6782,40 @@
         state.unlockedProducts.includes(m.productId) &&
         ((state.stock[m.productId] || 0) + (state.shelfStock[m.productId] || 0)) > 0
       );
-      const maniaRate = hasActiveDecor('mania_flag') ? 0.35 : MANIA_DAILY_SPAWN_RATE;
+      const maniaRate = hasActiveDecor('mania_flag') ? 0.55 : MANIA_DAILY_SPAWN_RATE;
       if (eligibleManias.length > 0 && Math.random() < maniaRate) {
         plannedManiaToday = eligibleManias[Math.floor(Math.random() * eligibleManias.length)];
       } else {
         plannedManiaToday = null;
+      }
+
+      // 特殊キャラの確実な登場スケジュールを作成（開店後2.5〜7秒の間に出現）
+      plannedSpecialQueue = [];
+      let nextSpecialTime = 2.2 + Math.random() * 2.0;
+      if (plannedManiaToday) {
+        plannedSpecialQueue.push({ kind: 'mania', maniaConfig: plannedManiaToday, time: nextSpecialTime, spawned: false });
+        nextSpecialTime += 3.5 + Math.random() * 2.0;
+      }
+      if (state.secret3Unlocked) {
+        const alienDailyChance = hasActiveDecor('space_antenna') ? 0.60 : 0.35;
+        if (Math.random() < alienDailyChance) {
+          plannedSpecialQueue.push({ kind: 'alien', time: nextSpecialTime, spawned: false });
+          nextSpecialTime += 3.5 + Math.random() * 2.0;
+        }
+      }
+      if (state.secret2Unlocked) {
+        const kingDailyChance = hasActiveDecor('red_carpet') ? 0.60 : 0.35;
+        if (Math.random() < kingDailyChance) {
+          plannedSpecialQueue.push({ kind: 'king', time: nextSpecialTime, spawned: false });
+          nextSpecialTime += 3.5 + Math.random() * 2.0;
+        }
+      }
+      if (state.secretUnlocked) {
+        const richBase = state.shopLevel >= 5 ? 0.45 : 0.35;
+        const richDailyChance = hasActiveDecor('fountain') ? Math.min(0.75, richBase + 0.20) : richBase;
+        if (Math.random() < richDailyChance) {
+          plannedSpecialQueue.push({ kind: 'rich', time: nextSpecialTime, spawned: false });
+        }
       }
       dayElapsedTime = 0;
       const estimatedDayDuration = Math.max(14, maxCust * (state.isFeverDay ? 2.2 : 3.6));
